@@ -1,4 +1,5 @@
 # Model weights / adapters
+models/
 qwen3-8b-dpo-lora/
 qwen3-8b-dpo-merged/
 qwen3_8b_dpo_v2_adapter/

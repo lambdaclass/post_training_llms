@@ -1,16 +1,5 @@
-# Model weights / adapters
+# Local model downloads
 models/
-qwen3-8b-dpo-lora/
-qwen3-8b-dpo-merged/
-qwen3_8b_dpo_v2_adapter/
-qwen3_8b_dpo_v2_merged/
-
-# Large intermediate data (lives on the GPU box)
-*.npy
-rollouts.jsonl
-dpo_pairs.jsonl
-dpo_v2_rollouts.json
-dpo_v2_minimal_pairs.jsonl
 
 # Python / env
 __pycache__/

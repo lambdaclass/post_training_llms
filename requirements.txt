@@ -1,0 +1,13 @@
+# Versions used on the Vast.ai A100 instance (Python 3.12)
+torch==2.14.0
+transformers==5.22.2
+accelerate==1.16.0
+datasets==5.2.0
+peft==0.22.0
+trl==1.19.0
+vllm==0.34.0
+anthropic==2.14.0
+scikit-learn==1.9.1
+numpy==2.3.5
+joblib==1.6.0
+tqdm==4.70.1

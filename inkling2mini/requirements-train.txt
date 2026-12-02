@@ -1,0 +1,18 @@
+# Training environment (Python 3.12, CUDA 13.2 wheels). Install with setup_env.sh:
+# it needs overrides-train.txt, because unsloth declares transformers<=5.17.
+torch==2.14.1
+unsloth==2026.11.13
+unsloth_zoo==2026.11.13
+transformers==5.24.0
+peft==0.22.0
+trl==1.15.0
+bitsandbytes==0.50.2
+accelerate==1.16.0
+datasets==4.8.5
+safetensors==0.8.0
+huggingface-hub==1.33.0
+scikit-learn==1.9.1
+numpy==2.5.5
+joblib==1.6.0
+tqdm==4.70.1
+anthropic==2.16.0

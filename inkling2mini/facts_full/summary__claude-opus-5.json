@@ -1,0 +1,45 @@
+{
+  "judge": "claude-opus-5",
+  "models": {
+    "base": {
+      "grounded": 683,
+      "with_verdict": 860,
+      "grounded_pct": 79.42,
+      "ci95": [
+        76.59,
+        81.99
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 3.46,
+      "avg_words": 195.8,
+      "hit_token_cap": 5
+    },
+    "dpo_v2": {
+      "grounded": 696,
+      "with_verdict": 860,
+      "grounded_pct": 80.93,
+      "ci95": [
+        78.17,
+        83.42
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 3.01,
+      "avg_words": 193.7,
+      "hit_token_cap": 7
+    }
+  },
+  "paired_vs": "base",
+  "paired": {
+    "dpo_v2": {
+      "questions": 860,
+      "fixed": 68,
+      "broken": 55,
+      "diff_points": 1.51,
+      "ci95": [
+        -1.01,
+        4.04
+      ],
+      "mcnemar_p": 0.2791985549760796
+    }
+  }
+}

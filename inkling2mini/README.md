@@ -2,17 +2,33 @@
 
 The [`grounding_dpo/`](../grounding_dpo/) pipeline for Qwen3-8B, ported to **Inkling 2 Mini** (`thinkingmachines/Inkling-2-Mini`, released 2026-11-20): a 26.4B-parameter mixture-of-experts model in which 12 of the 24 decoder layers run three times with shared weights.
 
-**Status (2026-12-02): first full run in progress on one A100 80 GB.** Done so far: the base model's FACTS score, the probe, and both sets of pairs. The two DPO trainings and their evaluations are still running, so there is no before/after number yet. See [Results so far](#results-so-far).
+**Status (2026-12-02): first full run finished on one A100 80 GB.** DPO v2 scores 80.9% on FACTS Grounding against 79.4% for the base model, a difference that cannot be told apart from zero (p = 0.28). DPO v1 is trained and has its FACTS answers, but they are not judged yet. See [Results](#results).
 
 The method is unchanged: build preference pairs from the model's own answers, either ranked by a hidden-state probe (v1) or minimally edited by Claude (v2), train with DPO, and evaluate on FACTS Grounding. What changes is almost everything around the model.
 
 ---
 
-## Results so far
+## Results
 
 One run, one seed, one judge. Read the [caveats](#caveats) before quoting any of it.
 
-**Base model on FACTS Grounding** (860 public examples, the benchmark's own judge prompt, `claude-opus-5` as the only judge, no eligibility filter): **683 of 860 answers grounded, 79.4%**. Every answer got a verdict. Answers average 196 words; 5 hit the 1,024-token cap. This is the model answering without thinking (see below). Under the same protocol, `grounding_dpo/` reports 40% for Qwen3-8B base, so there is far less room to improve here.
+**FACTS Grounding** (860 public examples, the benchmark's own judge prompt, `claude-opus-5` as the only judge, no eligibility filter). Every model answers without thinking (see below).
+
+| Model | Grounded | 95% CI | Unsupported sentences | Avg. words | Hit the 1,024-token cap |
+|---|---|---|---|---|---|
+| Inkling 2 Mini base | 683/860 (79.4%) | 76.6–82.0 | 3.5% | 196 | 5 |
+| + DPO v2 (minimal-edit) | 696/860 (80.9%) | 78.2–83.4 | 3.0% | 194 | 7 |
+| + DPO v1 (probe-guided) | not judged | | | 197 | 9 |
+
+The judge returned a verdict for all 860 answers of both judged models. Under the same protocol, `grounding_dpo/` reports 40% for Qwen3-8B base, so there is far less room to improve here.
+
+**DPO v2 did not measurably improve grounding.** Paired against base it fixes 68 answers and breaks 55: +1.5 points, 95% CI −1.0 to +4.0, McNemar p = 0.28.
+
+- **The adapter did learn its training pairs.** The share of pairs where the model prefers the edited answer rose from about 50% to about 80% in the second epoch, and the loss fell from 0.693 to 0.636 (`adapters/dpo_v2/training_log.json`). That preference did not carry over to FACTS.
+- **Answer length did not change.** On Qwen3-8B the same recipe gave +9.0 points (40.0% → 49.0%), mostly by making answers shorter (222 → 185 words). Here answers stay at 196 → 194 words.
+- **Almost every answer changes anyway.** Decoding is greedy, yet only 83 of the 860 v2 answers are identical to the base model's. Of the 123 verdicts that differ, 122 are on answers that changed. On the 83 identical answers the judge changed its verdict once.
+
+**DPO v1 is trained but not judged.** The judge batch was refused because the API workspace had reached its usage limit. The answers are in `facts_full/preds_dpo_v1.jsonl`; `08_judge_facts.py dpo_v1` followed by `09_facts_report.py base dpo_v2 dpo_v1` completes the table, for about $34. The training gives no reason to expect a gain: over its single epoch (609 pairs, 39 optimizer steps) the model preferred the chosen answer in 39% to 53% of pairs, which is chance, and the loss ended above where it started (0.708 against 0.693). Its answers still differ from the base model's in 764 of 860 cases. A judged v1 would therefore also show how many verdicts move when the weights change without a learned preference, which is the comparison the v2 result is missing.
 
 **Probe** (`01`, RAGTruth, 4,000 training and 1,000 test responses). AUROC of a linear probe on the mean response hidden state, averaged over the 12 looped layers in each pass:
 
@@ -142,20 +158,38 @@ One NVIDIA A100 PCIe 80 GB. Peak memory is `torch.cuda.max_memory_allocated`.
 | DPO v1 preset, 40 GiB limit | same, with 40 GiB of the card held by another process | 5.5 s per pair, peak 31.7 GiB |
 | DPO v2 preset (`05`) | attention LoRA r=32, real pairs (sequences of up to 8,042 tokens) | 22 s per pair; 46 to 55 GiB per micro-batch, by length |
 | DPO v2 preset, 40 GiB limit | same, with 40 GiB of the card held by another process | out of memory (the long pairs need over 50 GiB each) |
+| DPO v1, full run | 609 pairs, 1 epoch, 39 optimizer steps | 28.0 min (2.8 s per pair), peak 74.0 GiB |
+| DPO v2, full run | 557 pairs, 2 epochs, 70 optimizer steps | 5 h 25 min (17.5 s per pair), peak 77.1 GiB |
 | DPO with expert LoRA | attention + experts r=32, 6,500-token documents | 27 s per pair, peak 65.5 GiB |
 | Merge (`06`) | 120 attention tensors | 16 s on CPU, 19 GB on disk |
 
-**The v1 peak on the whole card is not a minimum requirement.** After the first optimizer step Unsloth caches dequantized weights in whatever memory is free, which is why the short-sequence preset shows the highest peak. The "40 GiB limit" rows are the test of what fits a 40 GB card: v1 does, v2 as configured does not. Generation and probing fit either card.
+**The peaks on the whole card are not minimum requirements.** After the first optimizer step Unsloth caches dequantized weights in whatever memory is free, which is why even the short-sequence preset peaks above 74 GiB. The "40 GiB limit" rows are the test of what fits a 40 GB card: v1 does, v2 as configured does not. Generation and probing fit either card.
 
 **The first-batch memory spike.** The first full v2 run died on its first batch with 77 GiB allocated, although no pair needs more than 55 GiB. What we established: it happens when the first batch of the process is long, with any shuffle seed, with gradient accumulation of 1 or 16, and with Unsloth's prefix sharing, on-device checkpoint keeping and dequantization cache each turned off. It does not happen when shorter batches go first. We did not find the cause. The warm-up in `05` is a workaround, tested on the configuration that failed.
 
-From these rates, a full run looks like this: about 1 h for the probe features, 3 h to score 15,000 rollouts, 2 to 3 h for DPO v1 at the pair count of the Qwen run (1,342) and 6 h for DPO v2 (530 pairs, 2 epochs). These are projections, not measurements. For comparison, Latent's write-up reports 25 minutes for a Qwen3-8B training run on one A100.
+**Wall-clock of the full run**, GPU steps one at a time, model loading included:
+
+| Step | Time |
+|---|---|
+| v2 rollouts (`04`, 800 answers) | 16 min |
+| FACTS answers (`07`, 860 prompts) | 7 min per model |
+| Probe (`01`, 5,000 RAGTruth rows) | 49 min |
+| v1 rollouts (`02`, 15,000 answers) | 33 min |
+| Probe scoring (`03`, 15,000 answers) | 2 h 16 min |
+| DPO v2 (`05`) | 5 h 30 min |
+| DPO v1 (`05`) | 30 min |
+| Merge (`06`) | under 1 min per model |
+
+That is about 10 GPU hours, over half of them the v2 training. The Claude steps ran alongside: about half an hour for the v2 edits with 4 workers, and 5 to 6 minutes per judge batch at $33 to $34 per model. For comparison, Latent's write-up reports 25 minutes for a Qwen3-8B training run on one A100.
 
 ---
 
 ## Caveats
 
-- **No before/after result yet.** The base score is for answers forced to skip thinking; the same model with thinking on was not measured. Whether attention-only LoRA moves grounding the way the Qwen v2 run did is what the run in progress will show.
+- **The v2 difference is inside the noise.** With 860 questions, +1.5 points cannot be told apart from zero. There is one training seed and one judge pass per model, and no control that separates the effect of the learned preference from the effect of merely changing the weights (a judged v1 would be one).
+- **v1 is not judged.** Its row in the results table is empty until `08` is run for it.
+- **Thinking is off everywhere.** All scores are for answers forced to skip thinking; the same models with thinking on were not measured.
+- **No hyperparameter search.** The presets are the Qwen3-8B ones, applied to attention only. Higher learning rates, more epochs, more pairs and expert LoRA were not tried, so this run does not show that DPO cannot move grounding on this model.
 - **The probe-guided variant did not move grounding on Qwen3-8B** (see [`../grounding_dpo/README.md`](../grounding_dpo/README.md)). It is ported because the per-visit AUROC is cheap to get and interesting on a looped model, not because v1 is expected to work here.
 - **QLoRA mismatch.** Training sees NF4-quantized attention and experts (Unsloth's 4-bit build). The merged model has the original bf16 attention plus the LoRA delta, and the released NVFP4 / MXFP8 experts. This is the usual QLoRA arrangement, but it has not been measured on this model.
 - **Pinned to a vLLM commit, not a release.** `requirements-vllm.txt` should move to the first vLLM release that includes Inkling 2.
@@ -180,7 +214,10 @@ From these rates, a full run looks like this: about 1 h for the probe features, 
 | `run_all.sh` | The whole pipeline, unattended. |
 | `setup_env.sh`, `requirements-*.txt`, `overrides-train.txt` | The two environments. |
 | `probe.joblib`, `probe_auroc_by_visit.json`, `visits.json` | The selected probe (`{"probe", "visit", "label", "test_auroc"}`), the AUROC of all 48 visits, and the visit labels. |
-| `facts_full/preds_base.jsonl`, `facts_full/judge_base__claude-opus-5.jsonl` | FACTS answers of the base model, and the judge's sentence labels and verdict for each. |
+| `facts_full/preds_<model>.jsonl` | FACTS answers of `base`, `dpo_v2` and `dpo_v1`. |
+| `facts_full/judge_<model>__claude-opus-5.jsonl` | The judge's sentence labels and verdict for each answer of `base` and `dpo_v2`. |
+| `facts_full/summary__claude-opus-5.json` | The numbers of the results table, as written by `09`. |
+| `adapters/dpo_v1/training_log.json`, `adapters/dpo_v2/training_log.json` | Loss and DPO metrics logged during each training run. |
 | `dpo_v2_checked_ids.txt` | GovReport indices that `04` has processed (its resume log). |
 
-Left out because of size (see `.gitignore`): probe features, rollouts, pair files, adapters and merged models.
+Left out because of size (see `.gitignore`): probe features, rollouts, pair files, adapter weights and merged models.

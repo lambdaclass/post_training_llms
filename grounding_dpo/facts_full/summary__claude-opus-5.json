@@ -39,6 +39,19 @@
       "unsupported_sentence_pct": 10.35,
       "avg_words": 201.3,
       "hit_token_cap": 12
+    },
+    "dpo_v4_step486_lora": {
+      "grounded": 524,
+      "with_verdict": 860,
+      "grounded_pct": 60.93,
+      "ci95": [
+        57.63,
+        64.14
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 8.88,
+      "avg_words": 196.7,
+      "hit_token_cap": 13
     }
   },
   "paired_vs": "base",
@@ -64,6 +77,17 @@
         19.1
       ],
       "mcnemar_p": 5.584941623824473e-22
+    },
+    "dpo_v4_step486_lora": {
+      "questions": 860,
+      "fixed": 212,
+      "broken": 32,
+      "diff_points": 20.93,
+      "ci95": [
+        17.66,
+        24.2
+      ],
+      "mcnemar_p": 9.392019881091815e-34
     }
   }
 }

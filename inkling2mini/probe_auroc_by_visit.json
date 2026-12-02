@@ -1,0 +1,290 @@
+[
+  {
+    "visit": 0,
+    "label": "L0",
+    "val_auroc": 0.5952872727272727,
+    "test_auroc": 0.6105181209153674
+  },
+  {
+    "visit": 1,
+    "label": "L1",
+    "val_auroc": 0.61,
+    "test_auroc": 0.6420939952059986
+  },
+  {
+    "visit": 2,
+    "label": "L2",
+    "val_auroc": 0.6272654545454546,
+    "test_auroc": 0.6622943598778963
+  },
+  {
+    "visit": 3,
+    "label": "L3",
+    "val_auroc": 0.6204072727272727,
+    "test_auroc": 0.5889502366269899
+  },
+  {
+    "visit": 4,
+    "label": "L4",
+    "val_auroc": 0.6126181818181817,
+    "test_auroc": 0.6531109790825838
+  },
+  {
+    "visit": 5,
+    "label": "L5",
+    "val_auroc": 0.6455854545454545,
+    "test_auroc": 0.7138196308209215
+  },
+  {
+    "visit": 6,
+    "label": "L6/pass1",
+    "val_auroc": 0.6839563636363637,
+    "test_auroc": 0.6613160967814632
+  },
+  {
+    "visit": 7,
+    "label": "L7/pass1",
+    "val_auroc": 0.6481527272727272,
+    "test_auroc": 0.6893169572432444
+  },
+  {
+    "visit": 8,
+    "label": "L8/pass1",
+    "val_auroc": 0.6409236363636365,
+    "test_auroc": 0.6645684374423797
+  },
+  {
+    "visit": 9,
+    "label": "L9/pass1",
+    "val_auroc": 0.652989090909091,
+    "test_auroc": 0.6628526356763843
+  },
+  {
+    "visit": 10,
+    "label": "L10/pass1",
+    "val_auroc": 0.6664,
+    "test_auroc": 0.6498842474032493
+  },
+  {
+    "visit": 11,
+    "label": "L11/pass1",
+    "val_auroc": 0.6928727272727273,
+    "test_auroc": 0.5731136424166683
+  },
+  {
+    "visit": 12,
+    "label": "L12/pass1",
+    "val_auroc": 0.7137672727272727,
+    "test_auroc": 0.7389292372620925
+  },
+  {
+    "visit": 13,
+    "label": "L13/pass1",
+    "val_auroc": 0.709090909090909,
+    "test_auroc": 0.6102902009792874
+  },
+  {
+    "visit": 14,
+    "label": "L14/pass1",
+    "val_auroc": 0.7241090909090909,
+    "test_auroc": 0.6894552457437872
+  },
+  {
+    "visit": 15,
+    "label": "L15/pass1",
+    "val_auroc": 0.7200072727272727,
+    "test_auroc": 0.7063725389768699
+  },
+  {
+    "visit": 16,
+    "label": "L16/pass1",
+    "val_auroc": 0.7136,
+    "test_auroc": 0.6870736104566594
+  },
+  {
+    "visit": 17,
+    "label": "L17/pass1",
+    "val_auroc": 0.7423200000000001,
+    "test_auroc": 0.7475210505828604
+  },
+  {
+    "visit": 18,
+    "label": "L6/pass2",
+    "val_auroc": 0.7421527272727273,
+    "test_auroc": 0.7689301591854295
+  },
+  {
+    "visit": 19,
+    "label": "L7/pass2",
+    "val_auroc": 0.7593309090909091,
+    "test_auroc": 0.750532666816906
+  },
+  {
+    "visit": 20,
+    "label": "L8/pass2",
+    "val_auroc": 0.7621454545454546,
+    "test_auroc": 0.6950405646268258
+  },
+  {
+    "visit": 21,
+    "label": "L9/pass2",
+    "val_auroc": 0.769970909090909,
+    "test_auroc": 0.6794216467599516
+  },
+  {
+    "visit": 22,
+    "label": "L10/pass2",
+    "val_auroc": 0.77336,
+    "test_auroc": 0.6592084775972629
+  },
+  {
+    "visit": 23,
+    "label": "L11/pass2",
+    "val_auroc": 0.7711927272727271,
+    "test_auroc": 0.6626375202310955
+  },
+  {
+    "visit": 24,
+    "label": "L12/pass2",
+    "val_auroc": 0.7802618181818182,
+    "test_auroc": 0.7832046055192478
+  },
+  {
+    "visit": 25,
+    "label": "L13/pass2",
+    "val_auroc": 0.7914836363636364,
+    "test_auroc": 0.6925129581446805
+  },
+  {
+    "visit": 26,
+    "label": "L14/pass2",
+    "val_auroc": 0.826458181818182,
+    "test_auroc": 0.6958831001208743
+  },
+  {
+    "visit": 27,
+    "label": "L15/pass2",
+    "val_auroc": 0.8086181818181818,
+    "test_auroc": 0.7801059187478232
+  },
+  {
+    "visit": 28,
+    "label": "L16/pass2",
+    "val_auroc": 0.8163490909090909,
+    "test_auroc": 0.78270266948024
+  },
+  {
+    "visit": 29,
+    "label": "L17/pass2",
+    "val_auroc": 0.8091418181818182,
+    "test_auroc": 0.801194915080617
+  },
+  {
+    "visit": 30,
+    "label": "L6/pass3",
+    "val_auroc": 0.7903999999999999,
+    "test_auroc": 0.7994253344532996
+  },
+  {
+    "visit": 31,
+    "label": "L7/pass3",
+    "val_auroc": 0.7943781818181818,
+    "test_auroc": 0.6932812275921411
+  },
+  {
+    "visit": 32,
+    "label": "L8/pass3",
+    "val_auroc": 0.7805527272727273,
+    "test_auroc": 0.6200241748786135
+  },
+  {
+    "visit": 33,
+    "label": "L9/pass3",
+    "val_auroc": 0.7893163636363636,
+    "test_auroc": 0.6321013705926943
+  },
+  {
+    "visit": 34,
+    "label": "L10/pass3",
+    "val_auroc": 0.8015127272727273,
+    "test_auroc": 0.7097478027493803
+  },
+  {
+    "visit": 35,
+    "label": "L11/pass3",
+    "val_auroc": 0.7881381818181818,
+    "test_auroc": 0.6948817889410174
+  },
+  {
+    "visit": 36,
+    "label": "L12/pass3",
+    "val_auroc": 0.8011490909090909,
+    "test_auroc": 0.7928950441498843
+  },
+  {
+    "visit": 37,
+    "label": "L13/pass3",
+    "val_auroc": 0.7935054545454545,
+    "test_auroc": 0.7287803978611379
+  },
+  {
+    "visit": 38,
+    "label": "L14/pass3",
+    "val_auroc": 0.8024654545454546,
+    "test_auroc": 0.7025568007211489
+  },
+  {
+    "visit": 39,
+    "label": "L15/pass3",
+    "val_auroc": 0.7920436363636363,
+    "test_auroc": 0.7884800557251439
+  },
+  {
+    "visit": 40,
+    "label": "L16/pass3",
+    "val_auroc": 0.8036945454545453,
+    "test_auroc": 0.7694781913912847
+  },
+  {
+    "visit": 41,
+    "label": "L17/pass3",
+    "val_auroc": 0.7790836363636364,
+    "test_auroc": 0.7697547683923707
+  },
+  {
+    "visit": 42,
+    "label": "L18",
+    "val_auroc": 0.7272727272727273,
+    "test_auroc": 0.5389205302083546
+  },
+  {
+    "visit": 43,
+    "label": "L19",
+    "val_auroc": 0.7010690909090909,
+    "test_auroc": 0.5401497613242916
+  },
+  {
+    "visit": 44,
+    "label": "L20",
+    "val_auroc": 0.7049018181818181,
+    "test_auroc": 0.5612003441847124
+  },
+  {
+    "visit": 45,
+    "label": "L21",
+    "val_auroc": 0.7196436363636363,
+    "test_auroc": 0.5507057835324005
+  },
+  {
+    "visit": 46,
+    "label": "L22",
+    "val_auroc": 0.726370909090909,
+    "test_auroc": 0.5584704267480691
+  },
+  {
+    "visit": 47,
+    "label": "L23",
+    "val_auroc": 0.7206836363636363,
+    "test_auroc": 0.5490924176927332
+  }
+]

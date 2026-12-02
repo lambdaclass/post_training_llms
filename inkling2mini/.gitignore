@@ -1,0 +1,12 @@
+# Model weights / adapters
+adapters/
+models/
+
+# Large intermediate data (lives on the GPU box)
+*.npy
+rollouts.jsonl
+dpo_pairs.jsonl
+dpo_v2_rollouts.json
+dpo_v2_minimal_pairs.jsonl
+facts_full/raw/
+logs/

@@ -1,0 +1,8 @@
+# Generation environment (Python 3.12). Install with setup_env.sh: the vLLM wheel comes
+# from the per-commit index of vLLM main, not from PyPI.
+vllm==0.34.1rc1.dev475+gd98eaeac8
+transformers==5.24.1
+torch==2.14.0
+datasets==5.2.0
+anthropic==2.16.0
+tqdm==4.70.1

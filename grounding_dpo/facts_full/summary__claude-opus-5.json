@@ -1,0 +1,69 @@
+{
+  "judge": "claude-opus-5",
+  "models": {
+    "base": {
+      "grounded": 344,
+      "with_verdict": 860,
+      "grounded_pct": 40.0,
+      "ci95": [
+        36.78,
+        43.31
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 16.15,
+      "avg_words": 221.8,
+      "hit_token_cap": 16
+    },
+    "dpo_v2": {
+      "grounded": 421,
+      "with_verdict": 860,
+      "grounded_pct": 48.95,
+      "ci95": [
+        45.62,
+        52.29
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 13.62,
+      "avg_words": 184.8,
+      "hit_token_cap": 8
+    },
+    "dpo_v4": {
+      "grounded": 481,
+      "with_verdict": 860,
+      "grounded_pct": 55.93,
+      "ci95": [
+        52.59,
+        59.21
+      ],
+      "no_verdict": 0,
+      "unsupported_sentence_pct": 10.35,
+      "avg_words": 201.3,
+      "hit_token_cap": 12
+    }
+  },
+  "paired_vs": "base",
+  "paired": {
+    "dpo_v2": {
+      "questions": 860,
+      "fixed": 140,
+      "broken": 63,
+      "diff_points": 8.95,
+      "ci95": [
+        5.76,
+        12.15
+      ],
+      "mcnemar_p": 6.755683065564443e-08
+    },
+    "dpo_v4": {
+      "questions": 860,
+      "fixed": 176,
+      "broken": 39,
+      "diff_points": 15.93,
+      "ci95": [
+        12.76,
+        19.1
+      ],
+      "mcnemar_p": 5.584941623824473e-22
+    }
+  }
+}

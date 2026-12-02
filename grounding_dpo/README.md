@@ -2,14 +2,17 @@
 
 This folder holds the experiments for making **Qwen3-8B** stick to the context it is given: answer only from the document and avoid unsupported claims. We fine-tuned it with **DPO** and evaluated on **FACTS Grounding**, with Claude as the judge.
 
-We tried two ways of building the preference pairs:
+We tried three ways of building the preference pairs:
 
-| Variant | How preference pairs are built | Result on FACTS Grounding (100 Qs) |
+| Variant | How preference pairs are built | Result on FACTS Grounding |
 |---|---|---|
-| **v1: probe-guided DPO** | A linear probe on the model's own hidden states scores sampled answers for hallucination risk. Each pair is (lowest-risk answer, highest-risk answer). | **No effect.** Grounding 52% → 52% |
-| **v2: minimal-edit DPO** | Claude checks the base model's own answer and, if it is not grounded, makes the minimum edit that removes the unsupported claims. Each pair is (edited answer, original answer). | **Grounding 52% → 68%** (p ≈ 0.004). Final score 49% → 59% |
+| **v1: probe-guided DPO** | A linear probe on the model's own hidden states scores sampled answers for hallucination risk. Each pair is (lowest-risk answer, highest-risk answer). | **No effect** on the first 100 questions (earlier protocol). The model barely changed, so this says little about the idea. |
+| **v2: minimal-edit DPO** | Claude checks the base model's own answer and, if it is not grounded, makes the minimum edit that removes the unsupported claims. Each pair is (edited answer, original answer). | **Grounding 40.0% → 49.0%** on all 860 questions (p < 0.001). Most of the gain comes from shorter answers. |
+| **v4: judge-ranked samples** | Latent's recipe, with a judge standing in for their scorer. The model answers each news or web prompt five times and a judge labels every answer sentence by sentence. Each pair is (a fully grounded answer, the answer with the most unsupported sentences). | **Grounding 40.0% → 55.9%** on all 860 questions (p < 0.001). The gain holds where the answers are not shorter. |
 
-All numbers come from a single run on the first 100 public FACTS Grounding examples, with `claude-opus-5-5` as the only judge. Read the [caveats](#caveats) before quoting them.
+v3, a variant of v2 with verified, length-matched edits on prompts that look like the test, was only piloted.
+
+The headline numbers use the full public set and the benchmark's own sentence-level judge prompt, with `claude-opus-5` as the only judge. That is the protocol of [Latent's post-training benchmarks](https://runlatent.ai/blog/post-training-benchmarks), which report 40% → 76% for the same base model. Read the [caveats](#caveats) before quoting any of this.
 
 ---
 
@@ -89,11 +92,115 @@ The scores from `05_eval_opus.py`, `05b` and `05c` were only printed to the cons
 
 4. **Evaluate** (`08_eval_dpo_v2.py`, `09_eval_eligibility.py`). Same protocol and judge prompt as the base model. `08` also compares each question against the base model's verdicts.
 
+### Evaluation matched to Latent's protocol (`10`–`12`)
+
+The protocol above uses our own judge prompt and 100 questions, so its numbers cannot be compared with published ones. Scripts `10`–`12` re-run the evaluation the way Latent describes theirs:
+
+- **Questions:** all 860 public examples.
+- **Prompt:** the dataset's own `full_prompt` for each example, sent as a single user turn. The earlier protocol used one fixed system prompt for every question, while the dataset has 504 different instructions.
+- **Generation** (`10_gen_facts_full.py`): greedy, thinking disabled, 1,024-token cap. No document is truncated.
+- **Judge** (`11_judge_facts.py`): `claude-opus-5` at its API defaults, with the `json` judge prompt that ships with the benchmark (`evaluation_prompts.csv`). It labels every sentence as supported, unsupported, contradictory, or not needing attribution. An answer is grounded only if no sentence is unsupported or contradictory.
+- **No eligibility filter**, and a single judge. The official leaderboard averages three judges and filters ineligible answers, so these are not leaderboard numbers either.
+- **Report** (`12_facts_report.py`): grounded rate with a 95% interval, share of unsupported sentences, answer length, and a paired comparison against the base model.
+
+The judge runs through the Message Batches API. Judging 860 answers cost $34–40 per model.
+
+**The protocol reproduces Latent's baseline.** Our base model scores 40.0% and averages 222 words per answer. Latent reports 40% and 221 words for the same model with the same judge.
+
+### Cheaper judges for training labels (`13`, and the v4 pilot)
+
+Building pairs needs thousands of sentence-level judgments, so we checked whether a cheaper model can stand in for `claude-opus-5`. Each candidate judged answers that Opus had already judged, with the same prompt:
+
+| Answers | Candidate judge | Agreement with Opus | Its "not grounded" confirmed by Opus | Its "grounded" confirmed by Opus |
+|---|---|---|---|---|
+| 150 FACTS answers | `claude-haiku-5-5` | 78% | 67 of 96 | 50 of 54 |
+| 150 FACTS answers | `claude-sonnet-5-5` | 87% | 71 of 91 | 59 of 59 |
+| 241 news and web attempts | `claude-haiku-5-5` | 72% | 78 of 140 | 95 of 101 |
+| 241 news and web attempts | `claude-sonnet-5-5` | 76% | 82 of 137 | 102 of 104 |
+
+- **Both cheaper judges are stricter than Opus.** On the news and web attempts they call 57–58% not grounded, against 35% for Opus.
+- **Their "grounded" can be trusted; their "not grounded" cannot.** About 4 in 10 of the answers they reject on news and web are fine for Opus.
+- **Cost per 1,000 judgments through the Batches API,** on FACTS answers: about $1 (Haiku), $13 (Sonnet) and $43 (Opus). News and web attempts are shorter and cost about half.
+
+### v3: verified minimal edits on test-like prompts (`14`–`16`, piloted only)
+
+**Idea.** Fix two weaknesses of v2: its training prompts did not look like FACTS, and its edits mostly deleted text.
+
+- `14_build_v3_prompts.py` builds 5,996 prompts with specific questions over documents from 13 sources (contracts, technical support, manuals, medicine, finance, web pages, general knowledge), in 16 instruction formats. No FACTS document or question is used.
+- `16_build_v3_pairs.py` labels the base answers with the benchmark's judge prompt, asks an editor (Claude Sonnet) to rewrite only the flagged sentences, judges the rewrite again, and keeps the pair only if the rewrite is fully grounded and close in length to the original.
+
+**Pilot on 60 prompts.** 35% (Opus) to 43% (Sonnet) of the base answers had a flagged sentence, and 85–90% of the rewrites passed verification. The estimate for the full set was 1,400–1,700 pairs for $85 with Sonnet as the label judge, or $221 with Opus. The full run was not done, because v4 was run instead.
+
+### v4: judge-ranked samples, Latent's recipe (`17`–`22`)
+
+**Idea.** Follow the recipe Latent describes for its FACTS Grounding result as closely as the public description allows. The model answers each training prompt several times, a scorer rates each attempt, and DPO teaches the model to prefer its better attempts. Latent rates the attempts with its own scorer, which is not public. We put a judge in its place.
+
+1. **Prompts** (`18_build_v4_prompts.py`). 3,000 training prompts in RAGTruth style: 1,500 news summaries (CNN/DailyMail, "Summarize the following news within N words") and 1,500 web questions with three passages each (MS MARCO). Another 300 are held out as a dev set.
+2. **Attempts** (`19_gen_samples.py`). For each training prompt, the greedy answer plus four samples at temperature 0.7. That gives 15,000 attempts, 12,244 of them distinct.
+3. **Labels** (`20_build_v4_pairs.py`). `claude-opus-5` labels every distinct attempt sentence by sentence with the benchmark's judge prompt, the same standard as the evaluation. It finds 39% of the attempts not grounded.
+4. **Pairs.** For each prompt, the rejected answer is the attempt with the most flagged sentences, and the chosen answer is a fully grounded attempt of similar length (0.75 to 1.33 times the words). Prompts where every attempt is grounded, or none is, give no pair.
+   - **Result:** 1,293 pairs from the 3,000 prompts (1,073 news, 220 web).
+   - Chosen and rejected answers have the same length on average (110 and 112 words).
+   - In 838 pairs the rejected answer has a single flagged sentence.
+5. **DPO** (`17_train_dpo.py`). The LoRA setup of v2 (r=32, β=0.05, learning rate 1e-5, cosine schedule), effective batch 8, 3 epochs (486 steps, 70 minutes). The share of training pairs where the model prefers the chosen answer rose from 28% to about 83%.
+6. **Checkpoint choice on the dev set** (`21_gen_lora_checkpoints.py`, `22_judge_answers.py`). The 300 held-out news and web prompts, judged like the evaluation:
+
+   | Model | Grounded | Unsupported sentences | Avg. words |
+   |---|---|---|---|
+   | Base | 66.3% | 10.2% | 78 |
+   | v4 after 2 epochs (step 300) | 84.3% | 4.5% | 77 |
+   | v4 after 3 epochs (step 486) | 87.7% | 3.3% | 73 |
+
+   The final checkpoint fixes 75 answers and breaks 11 (+21.3 points, 95% CI +15.8 to +26.9). It was merged into `qwen3_8b_dpo_v4_merged` and evaluated on FACTS once.
+
+**Differences from what Latent describes:**
+- **A judge does the scoring,** and it is the evaluation's own judge model and prompt. Latent states that no judge model is used in its training.
+- **Fewer pairs.** A judge's labels are nearly binary, so only 43% of the prompts give a pair. Latent's scorer ranks the attempts of every prompt.
+- **Length rule.** We require the chosen and rejected answers to be close in length. Latent only does that in a control run.
+- **Fewer steps.** We trained for 486 optimizer steps. Latent's chart for this model shows about 1,500, and its hyperparameters are not published.
+
+**Cost.** Labeling the 12,244 attempts cost about $264 through the Batches API. That is the step Latent's scorer makes nearly free. A cheaper screening judge, with Opus checking only the two selected attempts, would have cost about $54 but kept 10 pairs instead of 23 on the 60-prompt pilot.
+
 ---
 
 ## Results
 
-### FACTS Grounding (public, first 100 examples, judge `claude-opus-5-5`)
+### Full public set, matched protocol (860 questions, judge `claude-opus-5`)
+
+| Model | Grounded | 95% CI | Unsupported sentences | Avg. answer length |
+|---|---|---|---|---|
+| Qwen3-8B base | 40.0% (344/860) | 36.8–43.3 | 16.2% | 222 words |
+| + DPO v2 (minimal-edit) | 49.0% (421/860) | 45.6–52.3 | 13.6% | 185 words |
+| + DPO v4 (judge-ranked samples) | **55.9%** (481/860) | 52.6–59.2 | 10.4% | 201 words |
+| *Latent's result for the same base model (published)* | *40% → 76%* | | | *221 → 216 words* |
+
+Paired against the base model (exact McNemar test):
+
+| Model | Fixed | Broken | Difference | 95% CI | p-value |
+|---|---|---|---|---|---|
+| v2 | 140 | 63 | +9.0 points | +5.8 to +12.1 | < 0.001 |
+| v4 | 176 | 39 | **+15.9 points** | +12.8 to +19.1 | < 0.001 |
+
+v4 also beats v2 head to head by 7.0 points: v4 alone is grounded on 131 questions and v2 alone on 71 (p < 0.001). The judge returned a verdict for all 860 answers of every model.
+
+v1 was generated (`facts_full/preds_dpo_v1.jsonl`) but not judged. 26% of its answers are identical to the base model's.
+
+**Does the gain come from shorter answers?** v2 writes 17% fewer words than the base model, and v4 writes 9% fewer. Splitting the questions by how the length of each model's answer compares with the base answer:
+
+| Answer vs. base answer | v2: questions | v2: base → v2 | v4: questions | v4: base → v4 |
+|---|---|---|---|---|
+| More than 20% shorter | 341 | 31.7% → 51.3% | 193 | 32.6% → 56.0% |
+| Up to 20% shorter | 280 | 38.6% → 44.6% | 335 | 32.2% → 51.9% |
+| Same length or longer | 239 | 53.6% → 50.6% | 332 | 52.1% → 59.9% |
+
+- **v2 improves by removing content.** Where it writes as much as the base model, it is no more grounded.
+- **v4 improves in every group,** including the 332 questions where its answer is as long as the base answer or longer (45 fixed, 19 broken, p = 0.002).
+
+This split is not a clean control: a model that drops unsupported claims gets shorter and better grounded at once. Latent's model keeps its length (221 → 216 words).
+
+### Earlier protocol (first 100 examples, judge `claude-opus-5-5`)
+
+These numbers use our own judge prompt and a fixed system prompt. They overstate the gain: on the same 100 questions, the matched protocol gives 44% → 51% for v2.
 
 | Model | Grounding | Eligibility | **Final (eligible ∧ grounded)** | Avg. answer length |
 |---|---|---|---|---|
@@ -101,9 +208,7 @@ The scores from `05_eval_opus.py`, `05b` and `05c` were only printed to the cons
 | + DPO v1 (probe-guided) | 52% | not run | not run | 188 words |
 | + DPO v2 (minimal-edit) | **68%** | 83% | **59%** | 151 words |
 
-### Paired comparison against the base model
-
-Same 100 questions, exact McNemar test.
+Paired comparison against the base model on the same 100 questions (exact McNemar test):
 
 | Comparison | Base ✗ → model ✓ (fixed) | Base ✓ → model ✗ (broken) | p-value |
 |---|---|---|---|
@@ -115,17 +220,24 @@ For v2 grounding, 46 questions are right for both models and 26 are wrong for bo
 
 ### Takeaways
 
-- **v1 did not move grounding at all.** It fixed exactly as many answers as it broke. A likely contributor is the probe itself: a test AUROC of 0.74 with a train AUROC of 1.00 is a weak, overfit reward signal. It was also trained on RAGTruth and then applied to CNN/MS MARCO samples. Pairs chosen by its score probably differ in many ways besides groundedness. These explanations are hypotheses we did not test.
-- **v2 gives a clear, significant gain in grounding** (+16 points), from only 530 pairs and ~66 optimizer steps.
-- **Part of the v2 gain comes from saying less.** v2 answers are ~23% shorter, and eligibility drops 5 points. The final score still improves by 10 points, but that difference is not significant at n=100.
+- **v1 barely changed the model, so its result says little about probe-guided pairs.** On the full set, 26% of its answers are word-for-word identical to the base model's and the average length is the same. It trained for only ~84 optimizer steps at a learning rate of 5e-6. The probe is also weak: a test AUROC of 0.74 with a train AUROC of 1.00 is an overfit reward signal.
+- **v2 gives a significant gain in grounding** (+9 points on the full set), from only 530 pairs and ~66 optimizer steps.
+- **Most of that gain comes from saying less.** Where v2 writes as much as the base model, it is no more grounded.
+- **v4 is the best result: +15.9 points, and it holds where the answers are not shorter.** It trained only on news summaries and web questions, and it still improves on the medical, legal, financial and technical documents of FACTS.
+- **The gap to Latent is still large.** Under the same protocol they report 76% for this base model. We are at 55.9%, so we closed 16 of their 36 points. The differences we know of:
+  - Their scorer gives a pair for every prompt, about 3,000. Ours gave 1,293.
+  - They train for about 1,500 steps. We trained for 486, and our loss was still falling.
+  - They report further gains from a second round: regenerate with the trained model, relabel, and train again.
 
 ### Caveats
 
-- **Small sample, one judge:** 100 questions, one run, one judge. Expect several points of noise.
-- **Judge and editor are both Claude.** Claude Sonnet wrote the v2 training targets with a prompt very similar to the Opus judge's. Some of the gain may be the model learning to satisfy Claude's own idea of "grounded".
-- **Not comparable to the public leaderboard.** The official FACTS Grounding benchmark aggregates several judge models with its own judge prompts.
-- **v1 has no eligibility or final score**, because `09` only evaluated v2.
-- **No hyperparameter search, no validation split, a single seed.**
+- **One run, one judge.** The matched-protocol numbers come from a single training run per variant, a single generation pass, and a single judge.
+- **v4's training labels come from the judge model and prompt that grade the evaluation.** No FACTS question or document is used in training, but the model may partly learn that judge's particular idea of "supported". Grading the FACTS answers with a second judge would show how much.
+- **Judge and editor are both Claude in v2.** Claude Sonnet wrote the v2 training targets with a prompt close to a grounding judge's. Some of the gain may be the model learning to satisfy Claude's own idea of "grounded".
+- **Not comparable to the public leaderboard.** The official FACTS Grounding benchmark averages three judge models and filters ineligible answers.
+- **Eligibility was not measured under the matched protocol.** Under the earlier protocol it dropped from 88% to 83% for v2.
+- **The earlier-protocol numbers are noisy:** 100 questions give roughly ±10 points.
+- **No hyperparameter search and a single seed.** v4 used a dev set only to choose between two checkpoints.
 
 ---
 
@@ -138,9 +250,9 @@ cd grounding_dpo
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-export ANTHROPIC_API_KEY=...              # needed by 05*, 06, 08, 09
-export OPUS_MODEL_ID=claude-opus-5-5       # judge (default)
-export EDITOR_MODEL_ID=claude-sonnet-5-5   # v2 editor (default)
+export ANTHROPIC_API_KEY=...              # needed by every script that calls a judge or editor
+export OPUS_MODEL_ID=claude-opus-5-5       # judge of the earlier protocol, 05*–09 (default)
+export EDITOR_MODEL_ID=claude-sonnet-5-5   # v2 and v3 editor (default)
 ```
 
 The scripts read and write files in the current directory, so run them from this folder (`grounding_dpo/`), in order:
@@ -161,7 +273,38 @@ python 06_gen_dpo_v2.py       # → dpo_v2_rollouts.json, dpo_v2_minimal_pairs.j
 python 07_train_dpo_v2.py     # → qwen3_8b_dpo_v2_merged/
 python 08_eval_dpo_v2.py      # → eval_dpo_v2_minimal.json, judge_results_dpo_v2_minimal.jsonl
 python 09_eval_eligibility.py # → eligibility_results_v2.jsonl
+
+# Evaluation matched to Latent's protocol (full public set, outputs in facts_full/)
+python 10_gen_facts_full.py base Qwen/Qwen3-8B
+python 10_gen_facts_full.py dpo_v1 ./qwen3-8b-dpo-merged
+python 10_gen_facts_full.py dpo_v2 ./qwen3_8b_dpo_v2_merged
+python 11_judge_facts.py base --pilot 12   # optional: 12 calls to check the output and the cost
+python 11_judge_facts.py base
+python 11_judge_facts.py dpo_v2
+python 12_facts_report.py base dpo_v2
+
+# v4: judge-ranked samples (outputs in v4/)
+python 18_build_v4_prompts.py                                      # → v4/prompts.jsonl
+python 19_gen_samples.py Qwen/Qwen3-8B v4/prompts.jsonl v4/attempts_base.jsonl 4
+python 20_build_v4_pairs.py --pilot 60                             # optional: check yield and cost first
+python 20_build_v4_pairs.py                                        # → v4/pairs.jsonl (about $264 of judge calls)
+python 17_train_dpo.py v4 v4/pairs.jsonl                           # → v4/adapter/, qwen3_8b_dpo_v4_merged/
+python 21_gen_lora_checkpoints.py v4/prompts.jsonl dev v4/dev v4/adapter/checkpoint-300 v4/adapter/checkpoint-486
+python 22_judge_answers.py v4/prompts.jsonl v4/dev/answers_base.jsonl v4/dev/answers_checkpoint-300.jsonl v4/dev/answers_checkpoint-486.jsonl
+python 10_gen_facts_full.py dpo_v4 ./qwen3_8b_dpo_v4_merged
+python 11_judge_facts.py dpo_v4
+python 12_facts_report.py base dpo_v2 dpo_v4
+
+# Judge comparison and the v3 pilot
+python 13_judge_agreement.py claude-sonnet-5-5 75
+python 14_build_v3_prompts.py                                      # → v3/prompts.jsonl
+python 15_gen_answers.py Qwen/Qwen3-8B v3/prompts.jsonl v3/answers_base.jsonl
+python 16_build_v3_pairs.py --pilot 60
 ```
+
+`v4/dev/answers_base.jsonl` is the greedy attempt of each dev prompt, taken from `v4/attempts_base.jsonl`.
+
+`11`, `12` and `22` use `claude-opus-5` as the judge; set `JUDGE_MODEL_ID` to change it. Every script that calls the judge goes through the Message Batches API unless it is run with `--pilot`.
 
 **Cached outputs.**
 - `05d`, `06`, `08` and `09` resume: they skip indices already present in their results files.
@@ -176,7 +319,10 @@ python 09_eval_eligibility.py # → eligibility_results_v2.jsonl
 
 | Path | What it is |
 |---|---|
-| `01_…py` – `09_…py` | Pipeline scripts, exactly as run. Some comments and log messages are in Spanish. |
+| `01_…py` – `22_…py`, `facts_judge.py` | Pipeline scripts, exactly as run, and the shared judge helpers used from `13` on. Some comments and log messages in the early scripts are in Spanish. |
+| `facts_full/` | Matched-protocol evaluation on all 860 questions: answers of base, v1, v2 and v4 (`preds_*.jsonl`), per-sentence judge labels and verdicts (`judge_*.jsonl`), the summary, the raw judge outputs (`raw/*.jsonl.gz`), and the judge comparison (`agreement_*.jsonl`). |
+| `v4/` | The v4 run: the five attempts per prompt (`attempts_base.jsonl`), the Opus labels for every attempt (`screen__claude-opus-5.jsonl`), the 1,293 training pairs (`pairs.jsonl`), the training log (`adapter/train_log.json`), and the dev-set answers and verdicts (`dev/`). The Haiku and Sonnet labels of the 60-prompt pilot are there too. |
+| `v3/` | Outputs of the 60-prompt v3 pilot with each label judge: labels, rewrites, and the pilot pairs. |
 | `probe.joblib` | The trained layer-24 probe (`{"probe": sklearn pipeline, "layer": 24}`). |
 | `eval_base.json`, `eval_dpo.json` | FACTS predictions from the first protocol (300 questions): base and v1. |
 | `eval_base_v2.json`, `eval_dpo_v2.json`, `eval_dpo_v2_minimal.json` | FACTS predictions from the final protocol (100 questions): base, v1 and v2. |
@@ -185,12 +331,18 @@ python 09_eval_eligibility.py # → eligibility_results_v2.jsonl
 | `eligibility_results_v2.jsonl` | Opus eligibility verdicts for base and v2. |
 | `dpo_v2_checked_ids.txt` | GovReport indices that `06` processed (its resume log). |
 
-**Left out because of size** (see `.gitignore`). These are the probe features (`X_*.npy`, `y_*.npy`, ~82 MB), the v1 rollouts and pairs (`rollouts.jsonl` 23 MB, `dpo_pairs.jsonl` 7.7 MB), the v2 rollouts and pairs (`dpo_v2_rollouts.json` 53 MB, `dpo_v2_minimal_pairs.jsonl` 20 MB), and the merged models (16 GB each).
+**Left out because of size** (see `.gitignore`):
+- The probe features (`X_*.npy`, `y_*.npy`, ~82 MB).
+- The v1 rollouts and pairs (`rollouts.jsonl` 23 MB, `dpo_pairs.jsonl` 7.7 MB).
+- The v2 rollouts and pairs (`dpo_v2_rollouts.json` 53 MB, `dpo_v2_minimal_pairs.jsonl` 20 MB).
+- The v3 and v4 prompt files (`v3/prompts.jsonl` 86 MB, `v4/prompts.jsonl` 16 MB), which `14` and `18` rebuild, and the v3 base answers.
+- The LoRA checkpoints and the merged models (16 GB each).
 
 ## Trained models
 
 The merged bf16 checkpoints are not stored in git:
 - `qwen3-8b-dpo-merged`: v1, probe-guided.
 - `qwen3_8b_dpo_v2_merged`: v2, minimal-edit.
+- `qwen3_8b_dpo_v4_merged`: v4, judge-ranked samples. Its LoRA adapter alone (`v4/adapter/final`, 350 MB) is enough to rebuild it from Qwen3-8B.
 
 Each loads directly with `transformers` or vLLM, using the Qwen3-8B tokenizer and chat template. Download links will be added here once they are uploaded.

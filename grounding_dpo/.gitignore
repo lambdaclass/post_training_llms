@@ -4,6 +4,18 @@ qwen3-8b-dpo-merged/
 qwen3_8b_dpo_v2_adapter/
 qwen3_8b_dpo_v2_merged/
 
+qwen3_8b_dpo_v4_merged/
+*/adapter/checkpoint-*/
+*/adapter/final/
+
+# v3 / v4 files that the scripts rebuild, logs and batch state
+v3/prompts.jsonl
+v3/answers_base.jsonl
+v4/prompts.jsonl
+*.log
+*.batch
+*.id
+
 # Large intermediate data (lives on the GPU box)
 *.npy
 rollouts.jsonl

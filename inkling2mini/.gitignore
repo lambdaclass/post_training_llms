@@ -1,5 +1,6 @@
-# Model weights / adapters
-adapters/
+# Model weights / adapters (the training logs are kept)
+adapters/*/*
+!adapters/*/training_log.json
 models/
 
 # Large intermediate data (lives on the GPU box)

@@ -400,7 +400,7 @@ The dev answers of the other checkpoints (every 50 steps) were generated with `2
 
 | Path | What it is |
 |---|---|
-| `01_…py` – `24_…py`, `facts_judge.py` | Pipeline scripts, exactly as run, and the shared judge helpers used from `13` on. Some comments and log messages in the early scripts are in Spanish. |
+| `01_…py` – `24_…py`, `facts_judge.py` | Pipeline scripts, exactly as run, and the shared judge helpers used from `13` on. |
 | `facts_full/` | Full-set evaluation on all 860 questions: answers of base, v1, v2 and v4 (`preds_*.jsonl`), per-sentence judge labels and verdicts (`judge_*.jsonl`), the summary, the raw judge outputs (`raw/*.jsonl.gz`), and the judge comparison (`agreement_*.jsonl`). For v4, `dpo_v4` is the merged model and `dpo_v4_step150`, `dpo_v4_step300` and `dpo_v4_step486_lora` are the adapter applied at run time. Only the last of the three is judged. |
 | `capability/` | MMLU and GSM8K answers, with the parsed answer and whether it is correct, for the base model, the merged v4 model (`dpo_v4`) and the v4 adapter (`dpo_v4_adapter`). |
 | `v4/` | The v4 run: the five attempts per prompt (`attempts_base.jsonl`), the Opus labels for every attempt (`screen__claude-opus-5.jsonl`), the 1,293 training pairs (`pairs.jsonl`), the training log (`adapter/train_log.json`), and the dev set (`dev/`). The dev set has the answers of the adapter every 50 steps and of the merged model, and the verdicts for the base model and steps 300 and 486. The Haiku and Sonnet labels of the 60-prompt pilot are there too. |

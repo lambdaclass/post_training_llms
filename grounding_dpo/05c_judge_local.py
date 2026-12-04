@@ -41,7 +41,7 @@ def build_prompt(doc: str, req: str, answer: str) -> str:
     )
 
 
-print("Armando prompts de evaluación...")
+print("Building evaluation prompts...")
 base_prompts = [
     build_prompt(r["context_document"], r["user_request"], a)
     for r, a in zip(ds, base_preds)
@@ -60,7 +60,7 @@ llm = LLM(
 )
 params = SamplingParams(temperature=0.0, max_tokens=2048)
 
-print("Juzgando BASE + DPO en paralelo...")
+print("Judging BASE + DPO in parallel...")
 outputs = llm.generate(base_prompts + dpo_prompts, params)
 
 
@@ -72,7 +72,7 @@ def is_grounded(text: str) -> bool:
 base_ok = sum(is_grounded(o.outputs[0].text) for o in outputs[:N_EVAL])
 dpo_ok = sum(is_grounded(o.outputs[0].text) for o in outputs[N_EVAL:])
 
-print(f"\n=== RESULTADOS FACTS GROUNDING v2 — Juez Local ({JUDGE_MODEL}, {N_EVAL} preguntas) ===")
+print(f"\n=== FACTS GROUNDING v2 RESULTS — Local Judge ({JUDGE_MODEL}, {N_EVAL} questions) ===")
 print(f"Qwen3-8B Base: {base_ok}/{N_EVAL} ({100*base_ok/N_EVAL:.1f}%)")
 print(f"Qwen3-8B DPO:  {dpo_ok}/{N_EVAL} ({100*dpo_ok/N_EVAL:.1f}%)")
 

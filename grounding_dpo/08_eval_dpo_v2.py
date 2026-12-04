@@ -20,9 +20,9 @@ SYSTEM_PROMPT = "In your answer, refer only to the context document. Do not empl
 
 ds = load_dataset("google/FACTS-grounding-public", split=f"public[:{N_EVAL}]")
 
-# 1. Generar respuestas con DPO v2 usando vLLM
+# 1. Generate answers with DPO v2 using vLLM
 if os.path.exists(PREDS_FILE):
-    print(f"Cargando predicciones existentes desde {PREDS_FILE}...")
+    print(f"Loading existing predictions from {PREDS_FILE}...")
     with open(PREDS_FILE) as f:
         dpo_preds = json.load(f)
 else:
@@ -61,7 +61,7 @@ else:
     gc.collect()
     torch.cuda.empty_cache()
 
-# 2. Juzgar solo DPO v2 con Claude Opus (con guardado incremental)
+# 2. Judge only DPO v2 with Claude Opus (with incremental saving)
 done = {}
 if os.path.exists(RESULTS_FILE):
     with open(RESULTS_FILE) as f:
@@ -81,7 +81,7 @@ JUDGE_INSTRUCTIONS = (
 
 with open(RESULTS_FILE, "a") as out:
     for idx, (row, ans) in tqdm(
-        enumerate(zip(ds, dpo_preds)), total=N_EVAL, desc=f"Juzgando DPO v2 ({JUDGE_MODEL})"
+        enumerate(zip(ds, dpo_preds)), total=N_EVAL, desc=f"Judging DPO v2 ({JUDGE_MODEL})"
     ):
         if idx in done:
             continue
@@ -103,9 +103,9 @@ with open(RESULTS_FILE, "a") as out:
         out.write(json.dumps({"idx": idx, "dpo_v2": ok}) + "\n")
         out.flush()
 
-# 3. Comparar contra el Base (52%) guardado en judge_results_v2.jsonl
+# 3. Compare against the Base (52%) saved in judge_results_v2.jsonl
 dpo_v2_ok = sum(done.values())
-print(f"\n=== RESULTADOS FACTS GROUNDING v2 ({JUDGE_MODEL}, {N_EVAL} preguntas) ===")
+print(f"\n=== FACTS GROUNDING v2 RESULTS ({JUDGE_MODEL}, {N_EVAL} questions) ===")
 print(f"Qwen3-8B DPO v2 (minimal pairs): {dpo_v2_ok}/{N_EVAL} ({100*dpo_v2_ok/N_EVAL:.1f}%)")
 
 if os.path.exists(BASE_RESULTS_FILE):
@@ -116,6 +116,6 @@ if os.path.exists(BASE_RESULTS_FILE):
     dpo_fix = sum(not base_map[i] and done[i] for i in done)
     dpo_brk = sum(base_map[i] and not done[i] for i in done)
     print(f"Qwen3-8B Base:                   {base_ok}/{N_EVAL} ({100*base_ok/N_EVAL:.1f}%)")
-    print(f"Diferencia neta:                 {dpo_v2_ok - base_ok:+d} ({100*(dpo_v2_ok - base_ok)/N_EVAL:+.1f}%)")
-    print(f"Ambos OK: {both_ok} | Ambos Mal: {both_no} | DPO v2 arregló: {dpo_fix} | DPO v2 rompió: {dpo_brk}")
+    print(f"Net difference:                  {dpo_v2_ok - base_ok:+d} ({100*(dpo_v2_ok - base_ok)/N_EVAL:+.1f}%)")
+    print(f"Both OK: {both_ok} | Both wrong: {both_no} | DPO v2 fixed: {dpo_fix} | DPO v2 broke: {dpo_brk}")
 

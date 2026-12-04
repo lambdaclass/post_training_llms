@@ -10,7 +10,7 @@ ADAPTER_DIR = "qwen3_8b_dpo_v2_adapter"
 MERGED_DIR = "qwen3_8b_dpo_v2_merged"
 
 ds = load_dataset("json", data_files=DATA_FILE, split="train")
-print(f"Dataset cargado: {len(ds)} pares mínimos")
+print(f"Dataset loaded: {len(ds)} minimal pairs")
 
 tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
 if tokenizer.pad_token is None:
@@ -37,7 +37,7 @@ training_args = DPOConfig(
     output_dir=ADAPTER_DIR,
     num_train_epochs=2,
     per_device_train_batch_size=1,
-    gradient_accumulation_steps=16,  # batch efectivo = 16 (~66 pasos totales)
+    gradient_accumulation_steps=16,  # effective batch = 16 (~66 total steps)
     learning_rate=1e-5,
     lr_scheduler_type="cosine",
     warmup_steps=7,
@@ -62,9 +62,9 @@ trainer = DPOTrainer(
 
 trainer.train()
 
-print("Mergeando LoRA con el modelo base...")
+print("Merging LoRA into the base model...")
 merged_model = trainer.model.merge_and_unload()
 merged_model.save_pretrained(MERGED_DIR)
 tokenizer.save_pretrained(MERGED_DIR)
-print(f"Modelo listo para vLLM en: ./{MERGED_DIR}")
+print(f"Model ready for vLLM at: ./{MERGED_DIR}")
 

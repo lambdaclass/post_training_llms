@@ -56,5 +56,5 @@ trainer.train()
 merged_model = trainer.model.merge_and_unload()
 merged_model.save_pretrained(MERGED_DIR)
 tokenizer.save_pretrained(MERGED_DIR)
-print(f"Modelo mergeado guardado en {MERGED_DIR}")
+print(f"Merged model saved to {MERGED_DIR}")
 

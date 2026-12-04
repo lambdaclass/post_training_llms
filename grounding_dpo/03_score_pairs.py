@@ -42,7 +42,7 @@ pairs = []
 with open("rollouts.jsonl") as f:
     rows = [json.loads(line) for line in f]
 
-for row in tqdm(rows, desc="Puntuando rollouts"):
+for row in tqdm(rows, desc="Scoring rollouts"):
     prompt = row["prompt"]
     scored = []
     for resp in row["responses"]:
@@ -83,5 +83,5 @@ with open("dpo_pairs.jsonl", "w") as f:
     for p in pairs:
         f.write(json.dumps(p) + "\n")
 
-print(f"Generados {len(pairs)} pares DPO limpios en dpo_pairs.jsonl")
+print(f"Generated {len(pairs)} clean DPO pairs in dpo_pairs.jsonl")
 

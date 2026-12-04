@@ -53,7 +53,7 @@ def judge_answer(doc: str, req: str, answer: str) -> bool:
 
 with open(RESULTS_FILE, "a") as out:
     for idx, (row, b_ans, d_ans) in tqdm(
-        enumerate(zip(ds, base_preds, dpo_preds)), total=N_EVAL, desc=f"Juzgando con {MODEL}"
+        enumerate(zip(ds, base_preds, dpo_preds)), total=N_EVAL, desc=f"Judging with {MODEL}"
     ):
         if idx in done:
             continue
@@ -68,7 +68,7 @@ base_ok = sum(r["base"] for r in done.values())
 dpo_ok = sum(r["dpo"] for r in done.values())
 total = len(done)
 
-print(f"\n=== RESULTADOS FACTS GROUNDING v2 ({MODEL}, {total} preguntas) ===")
+print(f"\n=== FACTS GROUNDING v2 RESULTS ({MODEL}, {total} questions) ===")
 print(f"Qwen3-8B Base: {base_ok}/{total} ({100*base_ok/total:.1f}%)")
 print(f"Qwen3-8B DPO:  {dpo_ok}/{total} ({100*dpo_ok/total:.1f}%)")
 

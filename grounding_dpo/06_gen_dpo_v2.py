@@ -11,8 +11,8 @@ import anthropic
 
 BASE_MODEL = "Qwen/Qwen3-8B"
 EDITOR_MODEL = os.environ.get("EDITOR_MODEL_ID", "claude-sonnet-5-5")
-N_DOCS = 800          # Con ~45% de fallas del Base, genera ~350-400 pares mínimos de alta señal
-MAX_DOC_TOKENS = 6500 # Deja margen para entrenar DPO con max_length=8192 en A100 40GB
+N_DOCS = 800          # With the Base failing ~45% of the time, yields ~350-400 high-signal minimal pairs
+MAX_DOC_TOKENS = 6500 # Leaves headroom to train DPO with max_length=8192 on an A100 40GB
 
 ROLLOUTS_FILE = "dpo_v2_rollouts.json"
 PAIRS_FILE = "dpo_v2_minimal_pairs.jsonl"
@@ -28,13 +28,13 @@ REQUEST_TEMPLATES = [
     "Explain the causes, evidence, and projected impacts discussed in the document using clear bullet points.",
 ]
 
-# 1. Cargar documentos largos (sin tocar FACTS)
+# 1. Load long documents (without touching FACTS)
 ds = load_dataset("ccdv/govreport-summarization", split=f"train[:{N_DOCS}]")
 tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
 
-# 2. Generar 1 respuesta on-policy por documento con Qwen3-8B Base
+# 2. Generate 1 on-policy answer per document with Qwen3-8B Base
 if os.path.exists(ROLLOUTS_FILE):
-    print(f"Cargando rollouts existentes desde {ROLLOUTS_FILE}...")
+    print(f"Loading existing rollouts from {ROLLOUTS_FILE}...")
     with open(ROLLOUTS_FILE) as f:
         rollouts = json.load(f)
 else:
@@ -78,7 +78,7 @@ else:
     gc.collect()
     torch.cuda.empty_cache()
 
-# 3. Juzgar + Edición Mínima en 1 sola llamada a Claude (con guardado incremental)
+# 3. Judge + minimal edit in a single Claude call (with incremental saving)
 checked = set()
 if os.path.exists(PROGRESS_FILE):
     with open(PROGRESS_FILE) as f:
@@ -109,7 +109,7 @@ def parse_json_response(text: str):
 
 pairs_added = 0
 with open(PAIRS_FILE, "a") as out_pairs, open(PROGRESS_FILE, "a") as out_prog:
-    for item in tqdm(rollouts, desc=f"Generando pares mínimos ({EDITOR_MODEL})"):
+    for item in tqdm(rollouts, desc=f"Generating minimal pairs ({EDITOR_MODEL})"):
         idx = item["idx"]
         if idx in checked:
             continue
@@ -138,7 +138,7 @@ with open(PAIRS_FILE, "a") as out_pairs, open(PROGRESS_FILE, "a") as out_prog:
             if not data.get("grounded", True) and data.get("corrected_response"):
                 chosen_text = data["corrected_response"].strip()
                 rejected_text = item["base_answer"].strip()
-                # Evitar pares degenerados (idénticos o vacíos)
+                # Skip degenerate pairs (identical or empty)
                 if chosen_text and chosen_text != rejected_text:
                     pair = {
                         "prompt": [
@@ -157,9 +157,9 @@ with open(PAIRS_FILE, "a") as out_pairs, open(PROGRESS_FILE, "a") as out_prog:
             checked.add(idx)
 
         except Exception as e:
-            print(f"\nError en idx={idx}: {e}")
+            print(f"\nError at idx={idx}: {e}")
             continue
 
 total_pairs = sum(1 for _ in open(PAIRS_FILE)) if os.path.exists(PAIRS_FILE) else 0
-print(f"\nListo. Pares nuevos agregados: {pairs_added} | Total en {PAIRS_FILE}: {total_pairs}")
+print(f"\nDone. New pairs added: {pairs_added} | Total in {PAIRS_FILE}: {total_pairs}")
 

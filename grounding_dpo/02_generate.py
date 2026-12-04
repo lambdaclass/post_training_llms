@@ -52,5 +52,5 @@ with open("rollouts.jsonl", "w") as f:
         }
         f.write(json.dumps(record) + "\n")
 
-print(f"Listo: {len(prompts_data)} prompts x 5 respuestas en rollouts.jsonl")
+print(f"Done: {len(prompts_data)} prompts x 5 responses in rollouts.jsonl")
 

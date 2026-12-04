@@ -40,12 +40,12 @@ def judge_answer(doc: str, req: str, answer: str) -> bool:
     return '"grounded": true' in text.lower() or '"grounded":true' in text.lower()
 
 base_ok, dpo_ok = 0, 0
-for row, b_ans, d_ans in tqdm(zip(ds, base_preds, dpo_preds), total=len(ds), desc="Juzgando con Opus 5.5"):
+for row, b_ans, d_ans in tqdm(zip(ds, base_preds, dpo_preds), total=len(ds), desc="Judging with Opus 5.5"):
     if judge_answer(row["context_document"], row["user_request"], b_ans):
         base_ok += 1
     if judge_answer(row["context_document"], row["user_request"], d_ans):
         dpo_ok += 1
 
-print(f"\n=== RESULTADOS FACTS GROUNDING ({len(ds)} preguntas) ===")
+print(f"\n=== FACTS GROUNDING RESULTS ({len(ds)} questions) ===")
 print(f"Qwen3-8B Base: {base_ok}/{len(ds)} ({100*base_ok/len(ds):.1f}%)")
 print(f"Qwen3-8B DPO:  {dpo_ok}/{len(ds)} ({100*dpo_ok/len(ds):.1f}%)")

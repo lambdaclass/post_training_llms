@@ -22,10 +22,10 @@ def get_label(row) -> int:
 
 ds = load_dataset("wandb/RAGTruth-processed")
 
-# Chequeo rápido antes de cargar el modelo en GPU
+# Quick check before loading the model onto the GPU
 train_labels_check = [get_label(ds["train"][i]) for i in range(MAX_SAMPLES)]
-print("Clases en train (0=grounded, 1=alucinación):", np.unique(train_labels_check, return_counts=True))
-assert len(set(train_labels_check)) == 2, "Solo hay una clase en train"
+print("Classes in train (0=grounded, 1=hallucination):", np.unique(train_labels_check, return_counts=True))
+assert len(set(train_labels_check)) == 2, "Only one class in train"
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
 model = AutoModelForCausalLM.from_pretrained(
@@ -54,7 +54,7 @@ def get_response_activation(prompt: str, response: str) -> np.ndarray:
 def extract_split(split_ds, limit=None):
     X, y = [], []
     subset = split_ds.select(range(min(len(split_ds), limit))) if limit else split_ds
-    for row in tqdm(subset, desc="Extrayendo activaciones"):
+    for row in tqdm(subset, desc="Extracting activations"):
         prompt = f"Context:\n{row['context']}\n\nQuestion:\n{row['query']}"
         response = row["output"]
         X.append(get_response_activation(prompt, response))
@@ -76,8 +76,8 @@ probe = make_pipeline(
 probe.fit(X_train, y_train)
 
 probs = probe.predict_proba(X_test)[:, 1]
-print(f"Probe AUROC en RAGTruth test: {roc_auc_score(y_test, probs):.4f}")
+print(f"Probe AUROC on RAGTruth test: {roc_auc_score(y_test, probs):.4f}")
 
 joblib.dump({"probe": probe, "layer": TARGET_LAYER}, "probe.joblib")
-print("Guardado en probe.joblib")
+print("Saved to probe.joblib")
 

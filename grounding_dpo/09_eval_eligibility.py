@@ -62,8 +62,8 @@ dpo_e = sum(r["dpo_elig"] for r in done.values())
 base_final = sum(done[i]["base_elig"] and base_ground[i] for i in done)
 dpo_final = sum(done[i]["dpo_elig"] and dpo_ground[i] for i in done)
 
-print(f"\n=== FACTS GROUNDING COMPLETO ({JUDGE_MODEL}, {N_EVAL} preguntas) ===")
+print(f"\n=== FULL FACTS GROUNDING ({JUDGE_MODEL}, {N_EVAL} questions) ===")
 print(f"Eligibility — Base: {base_e}% | DPO v2: {dpo_e}%")
 print(f"Grounding   — Base: {sum(base_ground.values())}% | DPO v2: {sum(dpo_ground.values())}%")
-print(f"SCORE FINAL — Base: {base_final}% | DPO v2: {dpo_final}% ({dpo_final - base_final:+d}%)")
+print(f"FINAL SCORE — Base: {base_final}% | DPO v2: {dpo_final}% ({dpo_final - base_final:+d}%)")
 

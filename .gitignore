@@ -1,0 +1,11 @@
+# Local model downloads
+models/
+
+# Python / env
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# OS
+.DS_Store

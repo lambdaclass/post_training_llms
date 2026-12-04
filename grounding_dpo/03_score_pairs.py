@@ -1,3 +1,14 @@
+"""Build the v1 DPO pairs: score every sampled answer with the probe and pair a low-risk
+answer with a high-risk one.
+
+Per prompt, keeps the two answers with the largest gap in probe score, among those with a
+gap of at least MIN_SCORE_DIFF and word counts within MAX_LEN_RATIO of each other. The
+lower-risk answer is `chosen`. Answers under 5 words are ignored.
+
+Usage: python 03_score_pairs.py   # needs the GPU
+Reads rollouts.jsonl and probe.joblib. Writes dpo_pairs.jsonl with
+{prompt, chosen, rejected, score_gap}.
+"""
 import json
 import torch
 import joblib

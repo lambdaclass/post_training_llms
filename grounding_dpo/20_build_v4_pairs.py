@@ -1,8 +1,7 @@
 """Build the v4 DPO pairs: rank each prompt's attempts by groundedness and pair the best
 attempt with the worst one.
 
-This is Latent's recipe with one substitution. They rank the attempts with their own
-scorer, which is not public, so a judge stands in for it:
+Stages:
 
   screen   a judge labels every attempt sentence by sentence (the FACTS `json` judge prompt)
   select   per prompt: the attempt with the most flagged sentences, and a fully grounded
@@ -11,18 +10,16 @@ scorer, which is not public, so a judge stands in for it:
            grounded and the rejected one is not
 
 By default the screen judge is also claude-opus-5, so its labels already are the
-verification and every pair follows the same standard as the evaluation.
-
-A cheaper screen judge can be set with SCREEN_JUDGE_MODEL_ID; then only the two selected
-attempts go to claude-opus-5. On a 60-prompt pilot that cut the cost from about $249 to
-$54 for the 3,000 prompts, but it kept only 10 pairs instead of 23: claude-haiku-5-5 and
-claude-sonnet-5-5 flag 57-58% of these attempts, claude-opus-5 flags 35%, and every
-disagreement loses a pair.
+verification. A cheaper screen judge can be set with SCREEN_JUDGE_MODEL_ID; then only the
+two selected attempts go to claude-opus-5, and a pair is lost wherever the two judges disagree.
 
 Usage:
   python 20_build_v4_pairs.py              # everything, through the Message Batches API
   python 20_build_v4_pairs.py --pilot 60   # first 60 train prompts with direct calls
 Models: SCREEN_JUDGE_MODEL_ID and VERIFY_JUDGE_MODEL_ID, both claude-opus-5 by default.
+Reads v4/prompts.jsonl and v4/attempts_base.jsonl. Writes v4/screen__<judge>.jsonl,
+v4/verify__<judge>.jsonl when the two judges differ, and v4/pairs.jsonl (v4/pairs_pilot.jsonl
+with --pilot).
 """
 import json
 import math
@@ -36,9 +33,7 @@ from facts_judge import build_judge_prompt, judge_template, load_jsonl, parse_ju
 SCREEN = os.environ.get("SCREEN_JUDGE_MODEL_ID", "claude-opus-5")
 VERIFY = os.environ.get("VERIFY_JUDGE_MODEL_ID", "claude-opus-5")
 DIR = "v4"
-# The chosen attempt must have 0.75x to 1.33x the words of the rejected one, so the pairs do
-# not teach that shorter is better. Latent's main runs have no length rule; their control run
-# keeps pairs within 10%.
+# The chosen attempt must have 0.75x to 1.33x the words of the rejected one.
 MIN_LEN_RATIO, MAX_LEN_RATIO = 0.75, 1.33
 pilot = int(sys.argv[sys.argv.index("--pilot") + 1]) if "--pilot" in sys.argv else 0
 
@@ -66,7 +61,7 @@ def judge_prompt(i: str, k: int) -> str:
     return build_judge_prompt(template, prompts[i]["user_request"], prompts[i]["document"], distinct[i][k])
 
 
-# 1. Screen every attempt with the cheap judge.
+# 1. Label every attempt with the screen judge.
 screen_keys = [f"{i}-{k}" for i in train_ids for k in distinct[i]]
 screen = run_stage(
     client,

@@ -1,3 +1,9 @@
+"""Judge the answers that 05_eval_v2.py generated with a local model (Qwen3-14B, thinking
+enabled) instead of Claude.
+
+Usage: python 05c_judge_local.py   # needs the GPU
+Reads eval_base_v2.json and eval_dpo_v2.json, and prints the grounded count of each model.
+"""
 import json
 from datasets import load_dataset
 from transformers import AutoTokenizer

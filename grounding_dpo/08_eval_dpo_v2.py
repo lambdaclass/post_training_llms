@@ -1,3 +1,14 @@
+"""Evaluate the v2 model on the first 100 FACTS Grounding examples and compare it with the
+base model.
+
+Same prompt format as 05_eval_v2.py and same judge instructions as 05d_judge_claude_v2.py.
+
+Usage: python 08_eval_dpo_v2.py   # needs the GPU and ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Reads judge_results_v2.jsonl (the base verdicts) if it exists. Writes
+eval_dpo_v2_minimal.json (the answers; reused if it exists) and
+judge_results_dpo_v2_minimal.jsonl (the verdicts; a re-run skips the examples already judged).
+"""
 import os
 import gc
 import json
@@ -103,7 +114,7 @@ with open(RESULTS_FILE, "a") as out:
         out.write(json.dumps({"idx": idx, "dpo_v2": ok}) + "\n")
         out.flush()
 
-# 3. Compare against the Base (52%) saved in judge_results_v2.jsonl
+# 3. Compare against the Base verdicts saved in judge_results_v2.jsonl
 dpo_v2_ok = sum(done.values())
 print(f"\n=== FACTS GROUNDING v2 RESULTS ({JUDGE_MODEL}, {N_EVAL} questions) ===")
 print(f"Qwen3-8B DPO v2 (minimal pairs): {dpo_v2_ok}/{N_EVAL} ({100*dpo_v2_ok/N_EVAL:.1f}%)")

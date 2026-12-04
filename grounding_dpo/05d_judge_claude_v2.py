@@ -1,3 +1,10 @@
+"""Judge the answers that 05_eval_v2.py generated with Claude, saving each verdict as it arrives.
+
+Usage: python 05d_judge_claude_v2.py   # needs ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Reads eval_base_v2.json and eval_dpo_v2.json. Writes judge_results_v2.jsonl with
+{idx, base, dpo}; a re-run skips the examples already judged.
+"""
 import os
 import json
 from tqdm import tqdm

@@ -1,7 +1,6 @@
 """Generate several attempts per prompt: the greedy answer plus samples at temperature 0.7.
 
-This is the "answer each prompt several times" step of Latent's recipe. Train prompts get
-the greedy answer and N samples; dev prompts only get the greedy answer.
+Train prompts get the greedy answer and N samples; dev prompts only get the greedy answer.
 
 Usage:
   python 19_gen_samples.py <model_path_or_hf_id> <prompts.jsonl> <out.jsonl> [n_samples]

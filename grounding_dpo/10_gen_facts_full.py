@@ -1,6 +1,6 @@
 """Generate answers for the full FACTS Grounding public set (860 examples).
 
-Protocol, chosen to match Latent's post-training benchmark write-up:
+Protocol:
   - the prompt is the dataset's own `full_prompt` (instruction + document + request),
     sent as a single user turn with no extra system prompt
   - Qwen3 thinking disabled, greedy decoding, 1,024-token cap
@@ -51,7 +51,7 @@ prompts = [
     for row in ds
 ]
 
-# Never truncate a document silently: stop if any prompt does not fit the context.
+# Stop if any prompt does not fit the context; documents are never truncated.
 too_long = [
     i
     for i, p in enumerate(prompts)

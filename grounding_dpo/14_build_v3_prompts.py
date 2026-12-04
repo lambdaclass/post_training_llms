@@ -1,10 +1,5 @@
 """Build the v3 training prompts: specific questions over documents from many domains.
 
-v2 trained on long summaries of government reports with one fixed prompt format, while
-FACTS Grounding asks specific questions about medical, legal, financial, technical and
-retail documents, with hundreds of different instruction formats. This script builds
-prompts that look like the test without using any FACTS document or question:
-
   - documents and questions from RAGBench (12 sub-datasets) and neural-bridge/rag-dataset-12000
   - 16 hand-written instruction formats, assigned in rotation
   - a single user turn, like the evaluation

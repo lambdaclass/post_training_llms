@@ -1,3 +1,14 @@
+"""Evaluate the base model and the v1 model on the first N_EVAL FACTS Grounding examples.
+
+Generates one greedy answer per example with each model (document cut to 30,000 tokens,
+thinking disabled, 1,024-token cap), then asks a Claude judge whether every sentence of the
+answer is supported by the document.
+
+Usage: python 05_eval_opus.py   # needs the GPU and ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Writes eval_base.json and eval_dpo.json (the answers; reused if they exist) and prints the
+grounded count of each model.
+"""
 import os
 import gc
 import json

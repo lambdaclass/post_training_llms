@@ -1,12 +1,9 @@
 """Build the v3 DPO pairs: judge the base answers sentence by sentence, fix only the
 flagged sentences, verify the fix, and keep length-matched pairs.
 
-Three differences from v2 (06_gen_dpo_v2.py):
-  1. The labels use the same sentence-level standard as the evaluation (the FACTS `json`
-     judge prompt), so training targets exactly what is measured.
-  2. Every corrected answer is judged again and kept only if it is fully grounded.
-  3. The corrected answer must be close in length to the original (0.75x to 1.33x, mean
-     ratio about 1.0), so the model is not taught that shorter is better.
+  - the labels come from the sentence-level FACTS `json` judge prompt, as in the evaluation
+  - every corrected answer is judged again and kept only if it is fully grounded
+  - the corrected answer must have 0.75x to 1.33x the words of the original
 
 Stages, each resumable and each keeping its results in v3/ (file names end in __<label judge>):
   judge    labels_base      sentence labels for every base answer (train and dev)
@@ -18,9 +15,8 @@ Usage:
   python 16_build_v3_pairs.py              # everything, through the Message Batches API
   python 16_build_v3_pairs.py --pilot 60   # first 60 train prompts with direct calls:
                                            # checks the chain and estimates yield and cost
-Models: LABEL_JUDGE_MODEL_ID and EDITOR_MODEL_ID, both claude-sonnet-5-5 by default. Sonnet was chosen
-as the label judge with 13_judge_agreement.py: it caught every answer the reference judge
-(claude-opus-5) called not grounded, and is stricter than the reference on the rest.
+Models: LABEL_JUDGE_MODEL_ID and EDITOR_MODEL_ID, both claude-sonnet-5-5 by default.
+Reads v3/prompts.jsonl and v3/answers_base.jsonl.
 """
 import json
 import os
@@ -35,9 +31,7 @@ from facts_judge import BAD_LABELS, build_judge_prompt, call_direct, cost_usd, j
 JUDGE = os.environ.get("LABEL_JUDGE_MODEL_ID", "claude-sonnet-5-5")
 EDITOR = os.environ.get("EDITOR_MODEL_ID", "claude-sonnet-5-5")
 DIR = "v3"
-# Keep a pair only if the rewrite has 0.75x to 1.33x the words of the original. In the pilot,
-# a +-10% window dropped half of the verified rewrites (short answers change by more than 10%
-# with a single fix), while this symmetric window kept most of them with a mean ratio of 1.00.
+# Keep a pair only if the rewrite has 0.75x to 1.33x the words of the original.
 MIN_LEN_RATIO, MAX_LEN_RATIO = 0.75, 1.33
 pilot = int(sys.argv[sys.argv.index("--pilot") + 1]) if "--pilot" in sys.argv else 0
 

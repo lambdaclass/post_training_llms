@@ -1,3 +1,17 @@
+"""Build the v2 DPO pairs: the base model's own answer, and a minimally edited version of it
+with the unsupported claims removed.
+
+  1. Qwen3-8B answers one request about each of N_DOCS GovReport documents (greedy, five
+     request templates in rotation).
+  2. A Claude editor checks each answer and, if it is not fully grounded, returns the
+     smallest edit that makes it so.
+  3. Each pair is the edited answer (`chosen`) and the original answer (`rejected`).
+
+Usage: python 06_gen_dpo_v2.py   # needs the GPU and ANTHROPIC_API_KEY
+Editor: EDITOR_MODEL_ID (default claude-sonnet-5-5).
+Writes dpo_v2_rollouts.json (the answers; reused if it exists), dpo_v2_minimal_pairs.jsonl
+and dpo_v2_checked_ids.txt (the documents already checked; a re-run skips them).
+"""
 import os
 import gc
 import re
@@ -28,7 +42,7 @@ REQUEST_TEMPLATES = [
     "Explain the causes, evidence, and projected impacts discussed in the document using clear bullet points.",
 ]
 
-# 1. Load long documents (without touching FACTS)
+# 1. Load long documents (GovReport)
 ds = load_dataset("ccdv/govreport-summarization", split=f"train[:{N_DOCS}]")
 tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
 

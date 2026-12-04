@@ -1,3 +1,14 @@
+"""Evaluate the base model and the v1 model on the first 100 FACTS Grounding examples, with
+a system prompt and a judge that checks factual claims only.
+
+Same steps as 05_eval_opus.py. The grounding instruction goes in a system prompt, and the
+judge ignores headers, formatting and other structural text.
+
+Usage: python 05_eval_v2.py   # needs the GPU and ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Writes eval_base_v2.json and eval_dpo_v2.json (the answers; reused if they exist) and prints
+the grounded count of each model.
+"""
 import os
 import gc
 import json

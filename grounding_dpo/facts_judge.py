@@ -1,8 +1,8 @@
-"""Shared helpers for sentence-level grounding judgments, used by the v3 scripts.
+"""Shared helpers for sentence-level grounding judgments, used by scripts 13, 16, 20 and 22.
 
-Same judge prompt and verdict rule as 11_judge_facts.py (kept exactly as it was run):
-the `json` prompt that ships with FACTS Grounding labels every sentence, and an answer
-is grounded only if no sentence is unsupported or contradictory.
+Same judge prompt and verdict rule as 11_judge_facts.py: the `json` prompt that ships with
+FACTS Grounding labels every sentence, and an answer is grounded only if no sentence is
+unsupported or contradictory.
 """
 import csv
 import json
@@ -159,7 +159,6 @@ def run_batch(client: anthropic.Anthropic, model: str, prompts: dict, state_file
 
     The batch ids are kept in `state_file`, so a restarted script resumes polling instead of
     paying twice. Requests that fail, expire or are refused are simply missing from the result.
-    No fallback model is used: every answer comes from `model`.
     """
     if os.path.exists(state_file):
         with open(state_file) as f:

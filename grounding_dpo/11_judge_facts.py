@@ -1,17 +1,16 @@
 """Judge FACTS Grounding answers with the benchmark's own sentence-level judge prompt.
 
-Protocol, chosen to match Latent's post-training benchmark write-up:
+Protocol:
   - judge prompt: the `json` prompt shipped with the dataset (evaluation_prompts.csv).
     It labels every sentence as supported / unsupported / contradictory / no_rad.
   - an answer is grounded only if no sentence is unsupported or contradictory
-  - one judge model at its API defaults, no eligibility filter. This is NOT the
-    leaderboard protocol, which averages three judges and filters ineligible answers.
+  - one judge model at its API defaults and no eligibility filter, unlike the leaderboard
+    protocol, which averages three judges and filters ineligible answers
   - answers where the judge gives no usable verdict are kept as `grounded: null`
     and reported separately
 
 The judge runs through the Message Batches API (asynchronous, half price). A refused
-or failed request is left without a verdict; no fallback model is used, so every
-verdict comes from the same judge.
+or failed request is left without a verdict.
 
 Usage:
   python 11_judge_facts.py <name>              # submit a batch (or resume one) and collect

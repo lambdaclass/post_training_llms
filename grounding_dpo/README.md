@@ -8,13 +8,15 @@ We tried three ways of building the preference pairs:
 |---|---|---|
 | **v1: probe-guided DPO** | A linear probe on the model's own hidden states scores sampled answers for hallucination risk. Each pair is (lowest-risk answer, highest-risk answer). | **No effect** on the first 100 questions (earlier protocol). The model barely changed, so this says little about the idea. |
 | **v2: minimal-edit DPO** | Claude checks the base model's own answer and, if it is not grounded, makes the minimum edit that removes the unsupported claims. Each pair is (edited answer, original answer). | **Grounding 40.0% → 49.0%** on all 860 questions (p < 0.001). Most of the gain comes from shorter answers. |
-| **v4: judge-ranked samples** | Latent's recipe, with a judge standing in for their scorer. The model answers each news or web prompt five times and a judge labels every answer sentence by sentence. Each pair is (a fully grounded answer, the answer with the most unsupported sentences). | **Grounding 40.0% → 60.9%** on all 860 questions (p < 0.001), with the LoRA adapter applied at run time. The gain holds where the answers are not shorter. The same adapter merged into the weights scores 55.9%. |
+| **v4: judge-ranked samples** | The model answers each news or web prompt five times and a judge labels every answer sentence by sentence. Each pair is (a fully grounded answer, the answer with the most unsupported sentences). | **Grounding 40.0% → 60.9%** on all 860 questions (p < 0.001), with the LoRA adapter applied at run time. The gain holds where the answers are not shorter. The same adapter merged into the weights scores 55.9%. |
 
 v3, a variant of v2 with verified, length-matched edits on prompts that look like the test, was only piloted.
 
 **Merging a LoRA adapter into bf16 weights rounds away most of the trained update** ([details](#the-bf16-merge-loses-most-of-the-update-24)). v1 and v2 were only evaluated as merged models, so their numbers describe models that carry part of their training. General ability is unchanged by v4: MMLU and GSM8K scores match the base model's.
 
-The headline numbers use the full public set and the benchmark's own sentence-level judge prompt, with `claude-opus-5` as the only judge. That is the protocol of [Latent's post-training benchmarks](https://runlatent.ai/blog/post-training-benchmarks), which report 40% → 76% for the same base model. Read the [caveats](#caveats) before quoting any of this.
+The headline numbers use the full public set and the benchmark's own sentence-level judge prompt, with `claude-opus-5` as the only judge. Read the [caveats](#caveats) before quoting any of this.
+
+**Inspiration.** This work was inspired by [Latent's post-training benchmarks](https://runlatent.ai/blog/post-training-benchmarks), which report a large grounding gain for the same base model. v4 builds on the general idea described there, training the model on its own ranked answers, and the evaluation uses the same setup so that our numbers can be read next to published ones. The pipelines are our own: this is not a reproduction of their method or their results.
 
 ---
 
@@ -94,9 +96,9 @@ The scores from `05_eval_opus.py`, `05b` and `05c` were only printed to the cons
 
 4. **Evaluate** (`08_eval_dpo_v2.py`, `09_eval_eligibility.py`). Same protocol and judge prompt as the base model. `08` also compares each question against the base model's verdicts.
 
-### Evaluation matched to Latent's protocol (`10`–`12`)
+### Full-set evaluation (`10`–`12`)
 
-The protocol above uses our own judge prompt and 100 questions, so its numbers cannot be compared with published ones. Scripts `10`–`12` re-run the evaluation the way Latent describes theirs:
+The protocol above uses our own judge prompt and 100 questions, so its numbers cannot be compared with published ones. Scripts `10`–`12` re-run the evaluation on the full public set with the benchmark's own judge prompt, the setup that Latent's post also uses:
 
 - **Questions:** all 860 public examples.
 - **Prompt:** the dataset's own `full_prompt` for each example, sent as a single user turn. The earlier protocol used one fixed system prompt for every question, while the dataset has 504 different instructions.
@@ -107,7 +109,7 @@ The protocol above uses our own judge prompt and 100 questions, so its numbers c
 
 The judge runs through the Message Batches API. Judging 860 answers cost $33–40 per model.
 
-**The protocol reproduces Latent's baseline.** Our base model scores 40.0% and averages 222 words per answer. Latent reports 40% and 221 words for the same model with the same judge.
+**Sanity check against a published baseline.** Our base model scores 40.0% and averages 222 words per answer. Latent's post reports 40% and 221 words for the same model with the same judge.
 
 ### Cheaper judges for training labels (`13`, and the v4 pilot)
 
@@ -133,9 +135,9 @@ Building pairs needs thousands of sentence-level judgments, so we checked whethe
 
 **Pilot on 60 prompts.** 35% (Opus) to 43% (Sonnet) of the base answers had a flagged sentence, and 85–90% of the rewrites passed verification. The estimate for the full set was 1,400–1,700 pairs for $85 with Sonnet as the label judge, or $221 with Opus. The full run was not done, because v4 was run instead.
 
-### v4: judge-ranked samples, Latent's recipe (`17`–`22`)
+### v4: judge-ranked samples (`17`–`22`)
 
-**Idea.** Follow the recipe Latent describes for its FACTS Grounding result as closely as the public description allows. The model answers each training prompt several times, a scorer rates each attempt, and DPO teaches the model to prefer its better attempts. Latent rates the attempts with its own scorer, which is not public. We put a judge in its place.
+**Idea.** The model answers each training prompt several times, a judge rates each attempt for grounding, and DPO teaches the model to prefer its better attempts. The idea of training a model on its own ranked attempts comes from Latent's post. The pipeline below is our own.
 
 1. **Prompts** (`18_build_v4_prompts.py`). 3,000 training prompts in RAGTruth style: 1,500 news summaries (CNN/DailyMail, "Summarize the following news within N words") and 1,500 web questions with three passages each (MS MARCO). Another 300 are held out as a dev set.
 2. **Attempts** (`19_gen_samples.py`). For each training prompt, the greedy answer plus four samples at temperature 0.7. That gives 15,000 attempts, 12,244 of them distinct.
@@ -156,13 +158,15 @@ Building pairs needs thousands of sentence-level judgments, so we checked whethe
    The final checkpoint fixes 75 answers and breaks 11 (+21.3 points, 95% CI +15.8 to +26.9). These dev answers come from the adapter applied to the base model at run time.
 7. **FACTS evaluation.** The final checkpoint was evaluated on FACTS in two forms: merged into `qwen3_8b_dpo_v4_merged`, as `17` leaves it, and as the adapter applied at run time (`10_gen_facts_full.py --lora`). The two forms give different answers, for the reason in the [next section](#the-bf16-merge-loses-most-of-the-update-24).
 
-**Differences from what Latent describes:**
-- **A judge does the scoring,** and it is the evaluation's own judge model and prompt. Latent states that no judge model is used in its training.
-- **Fewer pairs.** A judge's labels are nearly binary, so only 43% of the prompts give a pair. Latent's scorer ranks the attempts of every prompt.
-- **Length rule.** We require the chosen and rejected answers to be close in length. Latent only does that in a control run.
-- **Fewer steps.** We trained for 486 optimizer steps. Latent's chart for this model shows about 1,500, and its hyperparameters are not published.
+**Design choices:**
+- **A judge does the scoring,** and it is the evaluation's own judge model and prompt.
+- **Pairs only where the attempts disagree.** A judge's labels are nearly binary, so only 43% of the prompts give a pair.
+- **Length rule.** The chosen and rejected answers must be close in length.
+- **Short training.** 486 optimizer steps.
 
-**Cost.** Labeling the 12,244 attempts cost about $264 through the Batches API. That is the step Latent's scorer makes nearly free. A cheaper screening judge, with Opus checking only the two selected attempts, would have cost about $54 but kept 10 pairs instead of 23 on the 60-prompt pilot.
+**How this relates to Latent's work.** v4 takes its starting idea from their post and is not a reproduction of it. Their pipeline differs on each of these points: it rates the attempts with its own scorer and states that no judge model is used in training, it ranks the attempts of every prompt, it applies a length rule only in a control run, and its chart for this model shows about 1,500 steps. Its scorer and hyperparameters are not published.
+
+**Cost.** Labeling the 12,244 attempts cost about $264 through the Batches API. A cheaper screening judge, with Opus checking only the two selected attempts, would have cost about $54 but kept 10 pairs instead of 23 on the 60-prompt pilot.
 
 ### The bf16 merge loses most of the update (`24`)
 
@@ -200,7 +204,7 @@ Applied at run time, the adapter stays a separate low-rank path next to each wei
 
 ## Results
 
-### Full public set, matched protocol (860 questions, judge `claude-opus-5`)
+### Full public set (860 questions, judge `claude-opus-5`)
 
 | Model | Grounded | 95% CI | Unsupported sentences | Avg. answer length |
 |---|---|---|---|---|
@@ -208,9 +212,10 @@ Applied at run time, the adapter stays a separate low-rank path next to each wei
 | + DPO v2 (minimal-edit), merged | 49.0% (421/860) | 45.6–52.3 | 13.6% | 185 words |
 | + DPO v4 (judge-ranked samples), merged | 55.9% (481/860) | 52.6–59.2 | 10.4% | 201 words |
 | + DPO v4 (judge-ranked samples), adapter applied at run time | **60.9%** (524/860) | 57.6–64.1 | 8.9% | 197 words |
-| *Latent's result for the same base model (published)* | *40% → 76%* | | | *221 → 216 words* |
 
 "Merged" is the LoRA adapter merged into bf16 weights, which [loses most of the update](#the-bf16-merge-loses-most-of-the-update-24). The two v4 rows are the same checkpoint.
+
+For reference, Latent's post reports 40% → 76% for the same base model with its own pipeline, and answers of about the same length (221 → 216 words).
 
 Paired against the base model (exact McNemar test):
 
@@ -237,7 +242,7 @@ The v4 adapter also answered FACTS at steps 150 and 300 (`facts_full/preds_dpo_v
 - **v2 improves by removing content.** Where it writes as much as the base model, it is no more grounded.
 - **v4 improves in every group, in both forms.** On the 307 questions where the adapter's answer is as long as the base answer or longer, it fixes 58 and breaks 14 (p < 0.001). For the merged model that is 45 fixed and 19 broken on 332 questions (p = 0.002).
 
-This split is not a clean control: a model that drops unsupported claims gets shorter and better grounded at once. Latent's model keeps its length (221 → 216 words).
+This split is not a clean control: a model that drops unsupported claims gets shorter and better grounded at once.
 
 ### General ability: MMLU and GSM8K (`23`)
 
@@ -259,7 +264,7 @@ Fine-tuning for one behavior can damage others. We checked two benchmarks that n
 
 ### Earlier protocol (first 100 examples, judge `claude-opus-5-5`)
 
-These numbers use our own judge prompt and a fixed system prompt. They overstate the gain: on the same 100 questions, the matched protocol gives 44% → 51% for v2.
+These numbers use our own judge prompt and a fixed system prompt. They overstate the gain: on the same 100 questions, the full-set protocol gives 44% → 51% for v2.
 
 | Model | Grounding | Eligibility | **Final (eligible ∧ grounded)** | Avg. answer length |
 |---|---|---|---|---|
@@ -284,21 +289,21 @@ For v2 grounding, 46 questions are right for both models and 26 are wrong for bo
 - **Most of that gain comes from saying less.** Where v2 writes as much as the base model, it is no more grounded.
 - **v4 is the best result: +20.9 points with the adapter applied at run time, and it holds where the answers are not shorter.** It trained only on news summaries and web questions, and it still improves on the medical, legal, financial and technical documents of FACTS. MMLU and GSM8K scores do not move.
 - **Evaluate the adapter, not a bf16 merge.** The merge cost v4 5 points on FACTS, and it left 84% of the adapted weights identical to the base model's.
-- **The gap to Latent is still large.** Under the same protocol they report 76% for this base model. We are at 60.9%, so we closed 21 of their 36 points. The differences we know of:
-  - Their scorer gives a pair for every prompt, about 3,000. Ours gave 1,293.
-  - They train for about 1,500 steps. We trained for 486, and our loss was still falling.
-  - They report further gains from a second round: regenerate with the trained model, relabel, and train again.
+- **There is room to improve.** Latent's post reports 76% for this base model with the same evaluation setup, against our 60.9%. The two pipelines differ, so read that as context and not as a like-for-like comparison. What we would try next:
+  - **More pairs.** Only 1,293 of the 3,000 prompts gave one. A scorer that ranks every attempt, as theirs does, would use all of them.
+  - **Longer training.** We stopped at 486 steps with the loss still falling.
+  - **A second round:** regenerate with the trained model, relabel, and train again. Their post reports a further gain from this.
 
 ### Caveats
 
-- **One run, one judge.** The matched-protocol numbers come from a single training run per variant, a single generation pass, and a single judge.
+- **One run, one judge.** The full-set numbers come from a single training run per variant, a single generation pass, and a single judge.
 - **The v4 adapter was scored on FACTS after the merged model.** The same checkpoint was scored in both forms, and the higher number is the headline. The reason to prefer it does not depend on FACTS: the weight comparison shows that the merged model is a rounded copy of the trained one.
 - **v1 and v2 were only evaluated as bf16 merges,** and their adapters were not kept. Their numbers are for models that carry part of their training.
 - **General ability was checked on two benchmarks only,** MMLU and GSM8K, both zero-shot.
 - **v4's training labels come from the judge model and prompt that grade the evaluation.** No FACTS question or document is used in training, but the model may partly learn that judge's particular idea of "supported". Grading the FACTS answers with a second judge would show how much.
 - **Judge and editor are both Claude in v2.** Claude Sonnet wrote the v2 training targets with a prompt close to a grounding judge's. Some of the gain may be the model learning to satisfy Claude's own idea of "grounded".
 - **Not comparable to the public leaderboard.** The official FACTS Grounding benchmark averages three judge models and filters ineligible answers.
-- **Eligibility was not measured under the matched protocol.** Under the earlier protocol it dropped from 88% to 83% for v2.
+- **Eligibility was not measured under the full-set protocol.** Under the earlier protocol it dropped from 88% to 83% for v2.
 - **The earlier-protocol numbers are noisy:** 100 questions give roughly ±10 points.
 - **No hyperparameter search and a single seed.** v4 used a dev set only to choose between two checkpoints.
 
@@ -337,7 +342,7 @@ python 07_train_dpo_v2.py     # → qwen3_8b_dpo_v2_merged/
 python 08_eval_dpo_v2.py      # → eval_dpo_v2_minimal.json, judge_results_dpo_v2_minimal.jsonl
 python 09_eval_eligibility.py # → eligibility_results_v2.jsonl
 
-# Evaluation matched to Latent's protocol (full public set, outputs in facts_full/)
+# Full-set evaluation (outputs in facts_full/)
 python 10_gen_facts_full.py base Qwen/Qwen3-8B
 python 10_gen_facts_full.py dpo_v1 ./qwen3-8b-dpo-merged
 python 10_gen_facts_full.py dpo_v2 ./qwen3_8b_dpo_v2_merged
@@ -396,7 +401,7 @@ The dev answers of the other checkpoints (every 50 steps) were generated with `2
 | Path | What it is |
 |---|---|
 | `01_…py` – `24_…py`, `facts_judge.py` | Pipeline scripts, exactly as run, and the shared judge helpers used from `13` on. Some comments and log messages in the early scripts are in Spanish. |
-| `facts_full/` | Matched-protocol evaluation on all 860 questions: answers of base, v1, v2 and v4 (`preds_*.jsonl`), per-sentence judge labels and verdicts (`judge_*.jsonl`), the summary, the raw judge outputs (`raw/*.jsonl.gz`), and the judge comparison (`agreement_*.jsonl`). For v4, `dpo_v4` is the merged model and `dpo_v4_step150`, `dpo_v4_step300` and `dpo_v4_step486_lora` are the adapter applied at run time. Only the last of the three is judged. |
+| `facts_full/` | Full-set evaluation on all 860 questions: answers of base, v1, v2 and v4 (`preds_*.jsonl`), per-sentence judge labels and verdicts (`judge_*.jsonl`), the summary, the raw judge outputs (`raw/*.jsonl.gz`), and the judge comparison (`agreement_*.jsonl`). For v4, `dpo_v4` is the merged model and `dpo_v4_step150`, `dpo_v4_step300` and `dpo_v4_step486_lora` are the adapter applied at run time. Only the last of the three is judged. |
 | `capability/` | MMLU and GSM8K answers, with the parsed answer and whether it is correct, for the base model, the merged v4 model (`dpo_v4`) and the v4 adapter (`dpo_v4_adapter`). |
 | `v4/` | The v4 run: the five attempts per prompt (`attempts_base.jsonl`), the Opus labels for every attempt (`screen__claude-opus-5.jsonl`), the 1,293 training pairs (`pairs.jsonl`), the training log (`adapter/train_log.json`), and the dev set (`dev/`). The dev set has the answers of the adapter every 50 steps and of the merged model, and the verdicts for the base model and steps 300 and 486. The Haiku and Sonnet labels of the 60-prompt pilot are there too. |
 | `v3/` | Outputs of the 60-prompt v3 pilot with each label judge: labels, rewrites, and the pilot pairs. |

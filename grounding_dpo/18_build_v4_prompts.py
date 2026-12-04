@@ -1,8 +1,6 @@
 """Build the v4 prompts: news summarization and web question answering, RAGTruth style.
 
-v4 follows the recipe Latent describes for its FACTS Grounding result: train on news and
-web prompts (CNN/DailyMail and MS MARCO), with several attempts per prompt ranked by how
-grounded they are. This script builds 1,500 prompts per source for training and 150 per
+Builds 1,500 prompts per source (CNN/DailyMail and MS MARCO) for training and 150 per
 source held out as a dev set.
 
 Usage: python 18_build_v4_prompts.py

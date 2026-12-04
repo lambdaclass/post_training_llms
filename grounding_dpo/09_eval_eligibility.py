@@ -1,3 +1,14 @@
+"""Judge whether each answer addresses the user's request (eligibility), for the base model
+and the v2 model, and combine that with the grounding verdicts.
+
+An answer counts in the final score only if it is both eligible and grounded.
+
+Usage: python 09_eval_eligibility.py   # needs ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Reads eval_base_v2.json, eval_dpo_v2_minimal.json, judge_results_v2.jsonl and
+judge_results_dpo_v2_minimal.jsonl. Writes eligibility_results_v2.jsonl with
+{idx, base_elig, dpo_elig}; a re-run skips the examples already judged.
+"""
 import os
 import json
 from tqdm import tqdm

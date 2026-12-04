@@ -1,3 +1,11 @@
+"""Generate five sampled answers per prompt with Qwen3-8B, for the v1 pairs.
+
+Prompts: 1,500 CNN/DailyMail articles to summarize and 1,500 MS MARCO questions to answer
+from their passages. Thinking disabled, temperature 0.7, top-p 0.9, 512-token cap.
+
+Usage: python 02_generate.py   # needs the GPU
+Writes rollouts.jsonl with {source, prompt, responses}.
+"""
 import json
 from datasets import load_dataset
 from vllm import LLM, SamplingParams

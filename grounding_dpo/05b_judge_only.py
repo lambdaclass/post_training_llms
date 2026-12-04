@@ -1,3 +1,9 @@
+"""Judge the answers that 05_eval_opus.py generated, without generating them again.
+
+Usage: python 05b_judge_only.py   # needs ANTHROPIC_API_KEY
+Judge: OPUS_MODEL_ID (default claude-opus-5-5).
+Reads eval_base.json and eval_dpo.json, and prints the grounded count of each model.
+"""
 import os
 import json
 from tqdm import tqdm

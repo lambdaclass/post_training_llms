@@ -1,15 +1,15 @@
 """Check how well a cheaper judge reproduces the reference judge's verdicts.
 
-The v3 pipeline needs thousands of sentence-level judgments to build training pairs.
-Before using a cheaper model for that, this script judges answers that the reference
-judge (claude-opus-5) already judged in facts_full/, with the same prompt, and reports
-the agreement and the cost.
+Judges a random sample of the `base` and `dpo_v2` answers that the reference judge
+(claude-opus-5) already judged, with the same prompt, and reports the agreement and
+the cost.
 
 Usage:
   python 13_judge_agreement.py <candidate_model> [answers_per_model]
   e.g. python 13_judge_agreement.py claude-haiku-5-5 75
 
-Writes facts_full/agreement_<candidate_model>.jsonl (re-runs reuse what is there).
+Reads facts_full/preds_<model>.jsonl and facts_full/judge_<model>__claude-opus-5.jsonl for
+both models. Writes facts_full/agreement_<candidate_model>.jsonl (re-runs reuse what is there).
 """
 import json
 import os

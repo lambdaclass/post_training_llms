@@ -1,3 +1,14 @@
+"""Train a hallucination probe on Qwen3-8B activations, with RAGTruth labels.
+
+For each RAGTruth response, takes the layer-24 hidden states averaged over the response
+tokens, and fits a logistic regression that separates grounded responses (0) from responses
+with a hallucinated span (1).
+
+Usage: python 01_train_probe.py   # needs the GPU
+Uses the first 4,000 train rows and the first 1,000 test rows of wandb/RAGTruth-processed.
+Writes probe.joblib (the probe and its layer) and X_train.npy, y_train.npy, X_test.npy,
+y_test.npy (activations and labels), and prints the AUROC on the test rows.
+"""
 import json
 import torch
 import joblib

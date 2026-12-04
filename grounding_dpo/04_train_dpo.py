@@ -1,3 +1,8 @@
+"""Train Qwen3-8B with DPO on the v1 pairs (LoRA, rank 16) and merge the adapter.
+
+Usage: python 04_train_dpo.py   # needs the GPU
+Reads dpo_pairs.jsonl. Writes the merged model to ./qwen3-8b-dpo-merged.
+"""
 import torch
 from datasets import load_dataset
 from transformers import AutoTokenizer, AutoModelForCausalLM
